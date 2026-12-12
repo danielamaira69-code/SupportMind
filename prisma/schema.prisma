@@ -1,22 +1,13 @@
-// GENERADOR: qué código crea Prisma a partir de este esquema
-
 generator client {
   provider = "prisma-client"
   output   = "../src/infrastructure/db/generated"
 }
 
-// BASE DE DATOS: qué motor usamos.
-// La URL no va aquí: está en prisma.config.ts (Prisma 7).
-
 datasource db {
   provider = "postgresql"
 }
 
-// ENUMS: listas cerradas de valores permitidos.
-// La base rechaza cualquier valor fuera de la lista, y TypeScript
-// avisa el error al escribirlo. Con String libre, "urgente" y
-// "URGENT" serían valores distintos sin que nadie lo notara.
-
+// ── Enums ────────────────────────────────────────────────
 enum Role {
   ADMIN
   AGENT
@@ -38,7 +29,6 @@ enum Priority {
   URGENT
 }
 
-
 enum AiStatus {
   PENDING
   PROCESSING
@@ -46,8 +36,20 @@ enum AiStatus {
   FAILED
 }
 
-// MODELO: User (administradores, agentes y clientes)
+// INTERNAL: solo agentes y admin. PUBLIC: también lo ve el cliente.
+enum CommentVisibility {
+  INTERNAL
+  PUBLIC
+}
 
+enum HistoryAction {
+  CREATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  ASSIGNED
+}
+
+// ── User ─────────────────────────────────────────────────
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -57,37 +59,34 @@ model User {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  departmentId     String?
-  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
   requestsCreated  SupportRequest[] @relation("RequestCustomer")
   requestsAssigned SupportRequest[] @relation("RequestAgent")
+  comments         RequestComment[]
+  historyEntries   RequestHistory[]
 }
 
-// ═══════════════════════════════════════════════════════════
-// MODELO: Department (áreas responsables: logística, facturación...)
-// ═══════════════════════════════════════════════════════════
 model Department {
-  id        String           @id @default(uuid())
-  name      String           @unique
-  createdAt DateTime         @default(now())
-  users     User[]
-  requests  SupportRequest[]
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  users    User[]
+  requests SupportRequest[]
 }
 
-// ═══════════════════════════════════════════════════════════
-// MODELO: Category (tipo de solicitud: entrega, facturación...)
-// Mismo patrón que Department.
-// ═══════════════════════════════════════════════════════════
 model Category {
   id        String   @id @default(uuid())
   name      String   @unique
   createdAt DateTime @default(now())
+
   requests SupportRequest[]
 }
 
-// ═══════════════════════════════════════════════════════════
-// MODELO: SupportRequest (el centro de la aplicación)
-// ═══════════════════════════════════════════════════════════
+// ── SupportRequest ───────────────────────────────────────
 model SupportRequest {
   id          String        @id @default(uuid())
   title       String
@@ -95,23 +94,67 @@ model SupportRequest {
   status      RequestStatus @default(NEW)
   priority    Priority      @default(MEDIUM)
   aiStatus    AiStatus      @default(PENDING)
-  satisfactionScore Int? // valoración del cliente, al cerrar
-  resolvedAt        DateTime? // sirve para calcular el tiempo de resolución
-  deletedAt         DateTime?
+
+  satisfactionScore Int?
+  resolvedAt        DateTime?
+  deletedAt         DateTime? // borrado lógico
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   customerId String
   customer   User   @relation("RequestCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+
   assignedAgentId String?
   assignedAgent   User?   @relation("RequestAgent", fields: [assignedAgentId], references: [id], onDelete: SetNull)
-  categoryId   String?
-  category     Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  comments RequestComment[]
+  history  RequestHistory[]
 
   @@index([status, priority])
   @@index([assignedAgentId])
   @@index([customerId])
   @@index([categoryId])
   @@index([createdAt])
+}
+
+// ── Comentarios ──────────────────────────────────────────
+model RequestComment {
+  id         String            @id @default(uuid())
+  content    String
+  visibility CommentVisibility @default(PUBLIC)
+  createdAt  DateTime          @default(now())
+
+  requestId String
+  // Cascade: si se elimina la solicitud, sus comentarios se van con ella.
+  request   SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  authorId String
+  // Restrict: no se puede borrar un usuario que haya comentado.
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt])
+}
+
+// ── Historial: quién cambió qué, de qué valor a cuál ─────
+model RequestHistory {
+  id        String        @id @default(uuid())
+  action    HistoryAction
+  fromValue String?
+  toValue   String?
+  createdAt DateTime      @default(now())
+
+  requestId String
+  request   SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  actorId String
+  actor   User   @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt])
 }
