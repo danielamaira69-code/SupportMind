@@ -1,9 +1,8 @@
 // Se ejecuta FUERA de Next.js: hay que cargar el .env a mano, y primero.
 import "dotenv/config";
 import { prisma } from "@/infrastructure/db/client";
+import { BcryptHasher } from "@/infrastructure/auth/bcrypt-hasher";
 
-// Datos iniciales. Están separados de la lógica para poder editarlos
-// sin tocar el código que los inserta.
 const DEPARTMENTS = [
   "Atención al cliente",
   "Logística",
@@ -22,27 +21,33 @@ const CATEGORIES = [
 ];
 
 async function main() {
-  // upsert = "crea si no existe; si existe, no hagas nada".
-  // Esto hace el seed IDEMPOTENTE: se puede ejecutar 10 veces
-  // y el resultado es el mismo, sin duplicados ni errores.
-  // Funciona porque "name" es @unique en el esquema.
+  // upsert = "crea si no existe": el seed se puede repetir sin duplicar nada.
   for (const name of DEPARTMENTS) {
-    await prisma.department.upsert({
-      where: { name },
-      update: {},
-      create: { name },
-    });
+    await prisma.department.upsert({ where: { name }, update: {}, create: { name } });
   }
-
   for (const name of CATEGORIES) {
-    await prisma.category.upsert({
-      where: { name },
-      update: {},
-      create: { name },
-    });
+    await prisma.category.upsert({ where: { name }, update: {}, create: { name } });
   }
 
-  // Contamos desde la base para confirmar lo que realmente quedó guardado.
+  // Administrador inicial: solo si las variables existen en .env.
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (adminEmail && adminPassword) {
+    await prisma.user.upsert({
+      where: { email: adminEmail },
+      update: {}, // si ya existe, no se toca ni se resetea su clave
+      create: {
+        name: "Administrador",
+        email: adminEmail,
+        passwordHash: await new BcryptHasher().hash(adminPassword),
+        role: "ADMIN",
+      },
+    });
+    console.log(`Administrador listo: ${adminEmail}`);
+  } else {
+    console.log("Sin administrador: faltan SEED_ADMIN_EMAIL o SEED_ADMIN_PASSWORD en .env");
+  }
+
   const [departments, categories] = await Promise.all([
     prisma.department.count(),
     prisma.category.count(),
@@ -55,5 +60,4 @@ main()
     console.error("Fallo en el seed:", error);
     process.exitCode = 1;
   })
-  // Cierra la conexión; sin esto el proceso quedaría colgado.
   .finally(() => prisma.$disconnect());
