@@ -1,11 +1,17 @@
+//El INSERT real en la base
 import type { RequestDetail, RequestSummary } from "@/domain/entities/request";
 import type { Priority, RequestStatus } from "@/domain/enums/request";
-import type { NewRequest, RequestRepository } from "@/domain/ports/request-repository";
+import type {
+  NewRequest,
+  RequestChange,
+  RequestRepository,
+  RequestState,
+} from "@/domain/ports/request-repository";
 import type { RequestScope } from "@/domain/rules/request-access";
 import { prisma } from "@/infrastructure/db/client";
 
 // ── FILTRO POR ROL: traduce el alcance del actor a una condición SQL ──
-// Siempre excluye las solicitudes con borrado lógico (deletedAt).
+// Siempre excluye las solicitudes con borrado lógico.
 function whereFor(scope: RequestScope) {
   switch (scope.kind) {
     case "all":
@@ -20,7 +26,6 @@ function whereFor(scope: RequestScope) {
   }
 }
 
-// ── Convierte una fila de la base en el resumen del dominio ──
 function toSummary(row: {
   id: string;
   title: string;
@@ -44,8 +49,7 @@ function toSummary(row: {
 }
 
 export class PrismaRequestRepository implements RequestRepository {
-  // ── CREAR: la solicitud y su primera entrada de historial, en una sola
-  // operación atómica (o se guardan las dos, o ninguna) ──
+  // ── CREAR: solicitud + primera entrada de historial, en una sola operación ──
   async create(data: NewRequest) {
     return prisma.supportRequest.create({
       data: {
@@ -60,8 +64,7 @@ export class PrismaRequestRepository implements RequestRepository {
     });
   }
 
-  // ── LISTAR: más recientes primero, con tope de seguridad hasta que
-  // añadamos paginación y filtros (Etapa 3c) ──
+  // ── LISTAR: más recientes primero, con tope hasta añadir paginación (3c) ──
   async list(scope: RequestScope) {
     const rows = await prisma.supportRequest.findMany({
       where: whereFor(scope),
@@ -81,7 +84,7 @@ export class PrismaRequestRepository implements RequestRepository {
     return rows.map(toSummary);
   }
 
-  // ── DETALLE: una solicitud con sus comentarios e historial ──
+  // ── DETALLE: con comentarios (filtrados por visibilidad) e historial ──
   async findById(id: string, options: { includeInternalComments: boolean }) {
     const row = await prisma.supportRequest.findFirst({
       where: { id, deletedAt: null },
@@ -91,7 +94,6 @@ export class PrismaRequestRepository implements RequestRepository {
         category: { select: { name: true } },
         department: { select: { name: true } },
         comments: {
-          // Filtro en la base: un cliente solo recibe los comentarios públicos.
           where: options.includeInternalComments ? {} : { visibility: "PUBLIC" as const },
           orderBy: { createdAt: "asc" },
           include: { author: { select: { name: true } } },
@@ -128,5 +130,47 @@ export class PrismaRequestRepository implements RequestRepository {
       })),
     };
     return detail;
+  }
+
+  // ── ESTADO ACTUAL: lo mínimo para validar un cambio ──
+  async getState(id: string): Promise<RequestState | null> {
+    const row = await prisma.supportRequest.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        id: true,
+        status: true,
+        priority: true,
+        customerId: true,
+        assignedAgentId: true,
+        assignedAgent: { select: { name: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      status: row.status,
+      priority: row.priority,
+      customerId: row.customerId,
+      assignedAgentId: row.assignedAgentId,
+      assignedAgentName: row.assignedAgent?.name ?? null,
+    };
+  }
+
+  // ── ACTUALIZAR: campos + historial en UNA sola operación atómica ──
+  async update(id: string, change: RequestChange): Promise<void> {
+    await prisma.supportRequest.update({
+      where: { id },
+      data: {
+        ...change.data,
+        history: {
+          create: change.history.map((h) => ({
+            action: h.action,
+            fromValue: h.fromValue,
+            toValue: h.toValue,
+            actorId: change.actorId,
+          })),
+        },
+      },
+    });
   }
 }

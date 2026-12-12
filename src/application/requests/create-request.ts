@@ -1,3 +1,4 @@
+//La regla: valida y comprueba el permiso
 import { ForbiddenError } from "@/domain/errors/app-error";
 import type { RequestRepository } from "@/domain/ports/request-repository";
 import { canCreateRequest, type Actor } from "@/domain/rules/request-access";

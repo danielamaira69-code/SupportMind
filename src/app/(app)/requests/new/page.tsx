@@ -3,6 +3,7 @@ import { canCreateRequest } from "@/domain/rules/request-access";
 import { RequestForm } from "@/presentation/components/features/requests/request-form";
 import { requireActor } from "../../current-actor";
 import { createRequestAction } from "./actions";
+export const instant = false;
 
 export default async function NewRequestPage() {
   const actor = await requireActor();

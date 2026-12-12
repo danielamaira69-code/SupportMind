@@ -7,6 +7,8 @@ import {
 } from "@/presentation/components/features/requests/request-badges";
 import { formatDateTime } from "@/presentation/format";
 import { requireActor } from "../current-actor";
+// El listado depende del rol del usuario: se renderiza en cada petición.
+export const instant = false;
 
 export default async function RequestsPage() {
   const actor = await requireActor();

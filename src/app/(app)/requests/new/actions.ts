@@ -1,3 +1,4 @@
+//Lo que recibe el servidor al enviarlo
 "use server";
 
 import { redirect } from "next/navigation";

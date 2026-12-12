@@ -16,7 +16,15 @@ export interface NewUser {
   role: Role;
 }
 
+export interface AgentSummary {
+  id: string;
+  name: string;
+}
+
 export interface UserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
   create(data: NewUser): Promise<UserRecord>;
+  // Devuelve el agente solo si existe, es AGENT y está activo.
+  findActiveAgent(id: string): Promise<AgentSummary | null>;
+  listActiveAgents(): Promise<AgentSummary[]>;
 }

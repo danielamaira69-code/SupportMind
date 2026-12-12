@@ -1,7 +1,11 @@
-import type { NewUser, UserRecord, UserRepository } from "@/domain/ports/user-repository";
+import type {
+  AgentSummary,
+  NewUser,
+  UserRecord,
+  UserRepository,
+} from "@/domain/ports/user-repository";
 import { prisma } from "@/infrastructure/db/client";
 
-// Solo pedimos las columnas necesarias a la base.
 const select = {
   id: true,
   name: true,
@@ -18,5 +22,21 @@ export class PrismaUserRepository implements UserRepository {
 
   create(data: NewUser): Promise<UserRecord> {
     return prisma.user.create({ data, select });
+  }
+
+  // El filtro de rol y estado se aplica en la base, y solo sale id y nombre.
+  findActiveAgent(id: string): Promise<AgentSummary | null> {
+    return prisma.user.findFirst({
+      where: { id, role: "AGENT", isActive: true },
+      select: { id: true, name: true },
+    });
+  }
+
+  listActiveAgents(): Promise<AgentSummary[]> {
+    return prisma.user.findMany({
+      where: { role: "AGENT", isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
   }
 }

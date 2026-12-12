@@ -1,3 +1,4 @@
+
 import type { Role } from "@/domain/enums/role";
 
 // "Actor" = la persona que ejecuta la acción. Siempre sale de la sesión

@@ -11,6 +11,8 @@ import {
 } from "@/presentation/components/features/requests/request-badges";
 import { formatDateTime } from "@/presentation/format";
 import { requireActor } from "../../current-actor";
+import { ManagePanel } from "./manage-panel";
+export const instant = false;
 
 export default async function RequestDetailPage({
   params,
@@ -64,6 +66,8 @@ export default async function RequestDetailPage({
           <dd className="font-medium">{formatDateTime(request.createdAt)}</dd>
         </div>
       </dl>
+
+      <ManagePanel actor={actor} request={request} />
 
       {/* ── Descripción ── */}
       <section className="mt-8">

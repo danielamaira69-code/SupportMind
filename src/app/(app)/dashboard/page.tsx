@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { auth, signOut } from "@/infrastructure/auth/auth";
 
+// Esta página depende de la sesión de cada usuario: no hay un "marco estático"
+// que mostrar antes de saber quién eres. Se renderiza en cada petición.
+export const instant = false;
+
 export default async function DashboardPage() {
+  // Lee la sesión desde la cookie (por eso la página es dinámica).
   const session = await auth();
 
+  // Acción del servidor: cierra la sesión y redirige al login.
   async function logout() {
     "use server";
     await signOut({ redirectTo: "/login" });
