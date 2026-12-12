@@ -1,0 +1,41 @@
+# Describe los contenedores que necesita SupportMind en desarrollo.
+# Se levanta todo con: docker compose up -d
+services:
+  # Base de datos princcipal
+  postgres:
+    image: postgres:16-alpine          # versión 16
+    container_name: supportmind-postgres
+    restart: unless-stopped            # se reinicia solo,  no se de que yo lo detenga
+    environment:
+      # La imagen lee estas variables SOLO la primera vez que crea el volumen.
+      # Si cambias estos valores después, no tendrán efecto sin borrar el volumen.
+      POSTGRES_USER: supportmind
+      POSTGRES_PASSWORD: supportmind   # solo para desarrollo local
+      POSTGRES_DB: supportmind
+    ports:
+      - "5440:5432"                    # PUERTO_DE_TU_PC:PUERTO_DEL_CONTENEDOR
+    volumes:
+      # Guarda los datos fuera del contenedor para que sobrevivan si se elimina.
+      - supportmind_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # "Encendido" no es lo mismo que "listo para conexiones".
+      # pg_isready consulta si Postgres ya acepta conexiones.
+      test: ["CMD-SHELL", "pg_isready -U supportmind -d supportmind"]
+      interval: 5s                     # repite la prueba cada 5 segundos
+      timeout: 5s                      # máximo de espera por prueba
+      retries: 8                      # tras 8 fallos seguidos, marca "unhealthy"
+
+  #  Servidor de correo falso para desarrollo ─────────────
+  # Captura los correos (recuperación de contraseña, notificaciones)
+  # sin enviar nada real a Internet.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: supportmind-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"                    # SMTP: aquí enviará correos nuestra app
+      - "8025:8025"                    # interfaz web para leerlos
+
+# Declara el volumen con nombre usado por postgres.
+volumes:
+  supportmind_pgdata:

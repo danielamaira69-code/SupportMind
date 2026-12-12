@@ -1,26 +1,84 @@
+/* Tailwind v4: una sola línea carga todo el framework. */
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* @theme define los "design tokens": los valores de diseño de toda la app.
+   Tailwind genera clases automáticamente a partir del nombre de cada variable:
+   --color-ivory-50  →  bg-ivory-50, text-ivory-50, border-ivory-50, etc. */
+@theme {
+  /* Marfil / crema: fondos y superficies (de más claro a más oscuro) */
+  --color-ivory-50: #fdfbf7;
+  --color-ivory-100: #faf6ee;
+  --color-ivory-200: #f4ede0;
+
+  /* Beige: bordes suaves y fondos secundarios */
+  --color-beige-100: #ede3d0;
+  --color-beige-200: #e2d3b8;
+  --color-beige-300: #d3bf9b;
+
+  /* Café claro: acentos y elementos interactivos */
+  --color-latte-300: #c4a57f;
+  --color-latte-400: #b08d62;
+  --color-latte-500: #9a7549;
+
+  /* Marrones suaves: texto y contrastes. Cuanto mayor el número, más oscuro. */
+  --color-cocoa-600: #7a5c3e;
+  --color-cocoa-700: #5e452e;
+  --color-cocoa-800: #44321f;
+  --color-cocoa-900: #2e2114;
+
+  /* Colores de estado, apagados a propósito para mantener la línea sobria */
+  --color-success: #5f7f5a;
+  --color-warning: #b98a3e;
+  --color-danger: #a8514a;
+  --color-info: #5d7a8c;
+
+  /* Tipografías. Las variables --font-inter y --font-fraunces las inyecta
+     next/font desde layout.tsx. Lo que sigue a la coma es la alternativa
+     mientras la fuente carga. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  /* Sombra y radio reutilizables para las tarjetas */
+  --shadow-card: 0 1px 2px rgb(68 50 31 / 0.06), 0 6px 20px rgb(68 50 31 / 0.06);
+  --radius-card: 1rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ── Estilos base globales ─────────────────────────────── */
+html {
+  background-color: var(--color-ivory-100);
+  color: var(--color-cocoa-800);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased; /* texto más nítido en macOS/iOS */
+}
+
+/* Los títulos usan la fuente serif para dar carácter editorial */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  color: var(--color-cocoa-900);
+}
+
+/* ── Accesibilidad ─────────────────────────────────────── */
+/* Anillo visible cuando se navega con teclado (Tab).
+   :focus-visible no aparece al hacer clic con ratón, solo con teclado. */
+:focus-visible {
+  outline: 2px solid var(--color-latte-500);
+  outline-offset: 2px;
+}
+
+/* Si el usuario configuró su sistema para reducir movimiento (por mareos,
+   epilepsia, preferencia), anulamos animaciones y transiciones.
+   Importante para cuando añadamos GSAP y Lenis. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
