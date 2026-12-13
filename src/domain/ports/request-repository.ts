@@ -1,4 +1,5 @@
-import type { RequestDetail, RequestSummary } from "@/domain/entities/request";
+import type { RequestDetail, RequestFilters, RequestSummary } from "@/domain/entities/request";
+import type { PageParams } from "@/domain/entities/pagination";
 import type {
   CommentVisibility,
   HistoryAction,
@@ -43,10 +44,16 @@ export interface RequestChange {
   history: { action: HistoryAction; fromValue: string | null; toValue: string | null }[];
   actorId: string;
 }
+// Lo que devuelve el repositorio: las filas de UNA página y el total de
+// filas que cumplen los filtros. El caso de uso calcula el resto.
+export interface RequestPage {
+  items: RequestSummary[];
+  total: number;
+}
 
 export interface RequestRepository {
   create(data: NewRequest): Promise<{ id: string }>;
-  list(scope: RequestScope): Promise<RequestSummary[]>;
+  list(scope: RequestScope, filters: RequestFilters, page: PageParams): Promise<RequestPage>;
   findById(
     id: string,
     options: { includeInternalComments: boolean },

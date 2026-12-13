@@ -1,10 +1,12 @@
 //El INSERT real en la base
-import type { RequestDetail, RequestSummary } from "@/domain/entities/request";
+import type { RequestDetail, RequestFilters, RequestSummary } from "@/domain/entities/request";
+import { offsetFor, type PageParams } from "@/domain/entities/pagination";
 import type { Priority, RequestStatus } from "@/domain/enums/request";
 import type {
   NewComment,
   NewRequest,
   RequestChange,
+  RequestPage,
   RequestRepository,
   RequestState,
 } from "@/domain/ports/request-repository";
@@ -13,7 +15,7 @@ import { prisma } from "@/infrastructure/db/client";
 
 // ── FILTRO POR ROL: traduce el alcance del actor a una condición SQL ──
 // Siempre excluye las solicitudes con borrado lógico.
-function whereFor(scope: RequestScope) {
+function scopeWhere(scope: RequestScope) {
   switch (scope.kind) {
     case "all":
       return { deletedAt: null };
@@ -25,6 +27,28 @@ function whereFor(scope: RequestScope) {
         OR: [{ assignedAgentId: scope.userId }, { assignedAgentId: null }],
       };
   }
+}
+
+// ── FILTRO COMPLETO: rol + filtros de la pantalla ──
+// Todo va dentro de AND: el filtro del rol se cumple SIEMPRE, y los demás
+// solo lo estrechan. Un {} vacío significa "sin condición".
+function whereFor(scope: RequestScope, filters: RequestFilters) {
+  const { status, priority, search } = filters;
+  return {
+    AND: [
+      scopeWhere(scope),
+      status ? { status } : {},
+      priority ? { priority } : {},
+      search
+        ? {
+            OR: [
+              { title: { contains: search, mode: "insensitive" as const } },
+              { description: { contains: search, mode: "insensitive" as const } },
+            ],
+          }
+        : {},
+    ],
+  };
 }
 
 function toSummary(row: {
@@ -70,24 +94,40 @@ export class PrismaRequestRepository implements RequestRepository {
     await prisma.requestComment.create({ data });
   }
 
-  // ── LISTAR: más recientes primero, con tope hasta añadir paginación (3c) ──
-  async list(scope: RequestScope) {
-    const rows = await prisma.supportRequest.findMany({
-      where: whereFor(scope),
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      select: {
-        id: true,
-        title: true,
-        status: true,
-        priority: true,
-        createdAt: true,
-        customer: { select: { name: true } },
-        assignedAgent: { select: { name: true } },
-        category: { select: { name: true } },
-      },
-    });
-    return rows.map(toSummary);
+  // ── LISTAR: una página, más recientes primero, con el total ──
+  async list(
+    scope: RequestScope,
+    filters: RequestFilters,
+    page: PageParams,
+  ): Promise<RequestPage> {
+    const where = whereFor(scope, filters);
+
+    // Las dos consultas son independientes: se lanzan a la vez.
+    const [rows, total] = await Promise.all([
+      prisma.supportRequest.findMany({
+        where,
+        // El desempate por id hace estable la paginación: sin él, dos filas
+        // con el mismo createdAt podrían repetirse o saltarse entre páginas.
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: offsetFor(page),
+        take: page.pageSize,
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          priority: true,
+          createdAt: true,
+          customer: { select: { name: true } },
+          assignedAgent: { select: { name: true } },
+          category: { select: { name: true } },
+        },
+      }),
+      // El total usa EXACTAMENTE el mismo "where": si no, "página 1 de N"
+      // mostraría un número distinto de lo que realmente se lista.
+      prisma.supportRequest.count({ where }),
+    ]);
+
+    return { items: rows.map(toSummary), total };
   }
 
   // ── DETALLE: con comentarios (filtrados por visibilidad) e historial ──

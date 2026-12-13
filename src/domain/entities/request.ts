@@ -44,3 +44,12 @@ export interface RequestDetail extends RequestSummary {
   comments: CommentView[];
   history: HistoryView[];
 }
+
+// Filtros opcionales del listado. Todos son "AND": si hay estado y
+// prioridad, la solicitud debe cumplir ambos.
+// "search" es texto libre que se buscará en título y descripción.
+export interface RequestFilters {
+  status?: RequestStatus;
+  priority?: Priority;
+  search?: string;
+}
