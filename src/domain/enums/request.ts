@@ -5,4 +5,11 @@ export const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
 export type CommentVisibility = "INTERNAL" | "PUBLIC";
-export type HistoryAction = "CREATED" | "STATUS_CHANGED" | "PRIORITY_CHANGED" | "ASSIGNED";
+export type HistoryAction =
+  | "CREATED"
+  | "STATUS_CHANGED"
+  | "PRIORITY_CHANGED"
+  | "ASSIGNED"
+  | "EDITED" // título y/o descripción modificados
+  | "DELETED" // borrado lógico
+  | "SATISFACTION_RATED"; // el cliente valoró la atención

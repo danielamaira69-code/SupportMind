@@ -26,20 +26,27 @@ export interface NewComment {
 // Foto mínima del estado actual, para decidir qué cambios son válidos.
 export interface RequestState {
   id: string;
+  title: string;
+  description: string;
   status: RequestStatus;
   priority: Priority;
   customerId: string;
   assignedAgentId: string | null;
   assignedAgentName: string | null;
+  satisfactionScore: number | null;
 }
 
 // Un cambio = los campos a modificar + las entradas de historial que genera.
 export interface RequestChange {
   data: {
+    title?: string;
+    description?: string;
     status?: RequestStatus;
     priority?: Priority;
     assignedAgentId?: string | null;
     resolvedAt?: Date | null;
+    satisfactionScore?: number;
+    deletedAt?: Date | null; // borrado lógico: una fecha = eliminada
   };
   history: { action: HistoryAction; fromValue: string | null; toValue: string | null }[];
   actorId: string;

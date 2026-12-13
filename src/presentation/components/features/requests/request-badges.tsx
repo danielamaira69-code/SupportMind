@@ -20,7 +20,26 @@ export const HISTORY_LABELS: Record<HistoryAction, string> = {
   STATUS_CHANGED: "Cambio de estado",
   PRIORITY_CHANGED: "Cambio de prioridad",
   ASSIGNED: "Asignación",
+  EDITED: "Solicitud editada",
+  DELETED: "Solicitud eliminada",
+  SATISFACTION_RATED: "Valoración de satisfacción",
 };
+
+// Texto que acompaña a cada entrada del historial:
+//  - cambio con origen y destino  -> ": Nueva → En proceso"
+//  - solo destino (editada, valorada) -> ": título y descripción"
+//  - creada / eliminada -> sin detalle
+export function historyDetail(entry: {
+  action: HistoryAction;
+  fromValue: string | null;
+  toValue: string | null;
+}): string {
+  if (entry.fromValue && entry.toValue) {
+    return `: ${formatValue(entry.fromValue)} → ${formatValue(entry.toValue)}`;
+  }
+  if (entry.toValue && entry.action !== "CREATED") return `: ${entry.toValue}`;
+  return "";
+}
 
 // Convierte un valor guardado ("IN_PROGRESS") en su etiqueta ("En proceso").
 export function formatValue(value: string): string {

@@ -7,12 +7,14 @@ import {
   HISTORY_LABELS,
   PriorityBadge,
   StatusBadge,
-  formatValue,
+  historyDetail,
 } from "@/presentation/components/features/requests/request-badges";
 import { formatDateTime } from "@/presentation/format";
 import { requireActor } from "../../current-actor";
 import { ManagePanel } from "./manage-panel";
 import { CommentBox } from "./comment-box";
+import { EditPanel } from "./edit-panel";
+import { SatisfactionBox } from "./satisfaction-box";
 export const instant = false;
 
 export default async function RequestDetailPage({
@@ -76,7 +78,10 @@ export default async function RequestDetailPage({
         <p className="mt-2 whitespace-pre-wrap text-cocoa-800">{request.description}</p>
       </section>
 
-      {/* ── Comentarios (la escritura llega en la 3c) ── */}
+      <EditPanel actor={actor} request={request} />
+      <SatisfactionBox actor={actor} request={request} />
+
+      {/* ── Comentarios ── */}
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Comentarios</h2>
         {request.comments.length === 0 ? (
@@ -108,9 +113,7 @@ export default async function RequestDetailPage({
           {request.history.map((h) => (
             <li key={h.id} className="text-cocoa-700">
               <strong>{HISTORY_LABELS[h.action]}</strong>
-              {h.fromValue && h.toValue
-                ? `: ${formatValue(h.fromValue)} → ${formatValue(h.toValue)}`
-                : ""}
+              {historyDetail(h)}
               {" · "}
               {h.actorName} · {formatDateTime(h.createdAt)}
             </li>

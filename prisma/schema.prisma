@@ -47,6 +47,9 @@ enum HistoryAction {
   STATUS_CHANGED
   PRIORITY_CHANGED
   ASSIGNED
+  EDITED
+  DELETED
+  SATISFACTION_RATED
 }
 
 // ── User ─────────────────────────────────────────────────

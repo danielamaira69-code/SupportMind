@@ -159,6 +159,7 @@ export class PrismaRequestRepository implements RequestRepository {
       assignedAgentId: row.assignedAgentId,
       departmentName: row.department?.name ?? null,
       resolvedAt: row.resolvedAt,
+      satisfactionScore: row.satisfactionScore,
       comments: row.comments.map((c) => ({
         id: c.id,
         content: c.content,
@@ -184,21 +185,27 @@ export class PrismaRequestRepository implements RequestRepository {
       where: { id, deletedAt: null },
       select: {
         id: true,
+        title: true,
+        description: true,
         status: true,
         priority: true,
         customerId: true,
         assignedAgentId: true,
+        satisfactionScore: true,
         assignedAgent: { select: { name: true } },
       },
     });
     if (!row) return null;
     return {
       id: row.id,
+      title: row.title,
+      description: row.description,
       status: row.status,
       priority: row.priority,
       customerId: row.customerId,
       assignedAgentId: row.assignedAgentId,
       assignedAgentName: row.assignedAgent?.name ?? null,
+      satisfactionScore: row.satisfactionScore,
     };
   }
 

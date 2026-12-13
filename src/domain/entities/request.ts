@@ -41,6 +41,7 @@ export interface RequestDetail extends RequestSummary {
   assignedAgentId: string | null;
   departmentName: string | null;
   resolvedAt: Date | null;
+  satisfactionScore: number | null; // 1 a 5, lo registra el cliente
   comments: CommentView[];
   history: HistoryView[];
 }

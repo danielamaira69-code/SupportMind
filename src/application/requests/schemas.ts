@@ -14,6 +14,19 @@ export const createRequestSchema = z.object({
     .max(5000, "La descripción no puede superar 5000 caracteres"),
 });
 
+// Editar usa las mismas reglas que crear: un solo lugar define los límites.
+export const editRequestSchema = createRequestSchema;
+
+// Valoración de satisfacción: entero de 1 a 5. "coerce" convierte el texto
+// que llega del formulario ("4") en número.
+export const rateSatisfactionSchema = z.object({
+  score: z.coerce
+    .number()
+    .int("La valoración debe ser un número entero")
+    .min(1, "La valoración mínima es 1")
+    .max(5, "La valoración máxima es 5"),
+});
+
 // Todos los campos son opcionales: solo se envía lo que se quiere cambiar.
 // assignedAgentId: null = "dejar sin asignar"; ausente = "no tocar".
 export const changeRequestSchema = z.object({
