@@ -1,11 +1,25 @@
 import type { RequestDetail, RequestSummary } from "@/domain/entities/request";
-import type { HistoryAction, Priority, RequestStatus } from "@/domain/enums/request";
+import type {
+  CommentVisibility,
+  HistoryAction,
+  Priority,
+  RequestStatus,
+} from "@/domain/enums/request";
 import type { RequestScope } from "@/domain/rules/request-access";
+
 
 export interface NewRequest {
   title: string;
   description: string;
   customerId: string;
+}
+
+// Datos necesarios para guardar un comentario.
+export interface NewComment {
+  requestId: string;
+  authorId: string;
+  content: string;
+  visibility: CommentVisibility;
 }
 
 // Foto mínima del estado actual, para decidir qué cambios son válidos.
@@ -39,4 +53,5 @@ export interface RequestRepository {
   ): Promise<RequestDetail | null>;
   getState(id: string): Promise<RequestState | null>;
   update(id: string, change: RequestChange): Promise<void>;
+  addComment(data: NewComment): Promise<void>;
 }

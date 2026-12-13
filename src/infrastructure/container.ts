@@ -8,6 +8,7 @@ import { makeListRequests } from "@/application/requests/list-requests";
 import { BcryptHasher } from "@/infrastructure/auth/bcrypt-hasher";
 import { PrismaRequestRepository } from "@/infrastructure/db/repositories/prisma-request.repository";
 import { PrismaUserRepository } from "@/infrastructure/db/repositories/prisma-user.repository";
+import { makeAddComment } from "@/application/requests/add-comment";
 
 const users = new PrismaUserRepository();
 const requests = new PrismaRequestRepository();
@@ -23,4 +24,5 @@ export const container = {
   getRequest: makeGetRequest({ requests }),
   changeRequest: makeChangeRequest({ requests, users }),
   getAssignableAgents: makeGetAssignableAgents({ users }),
+  addComment: makeAddComment({ requests })
 };

@@ -12,6 +12,7 @@ import {
 import { formatDateTime } from "@/presentation/format";
 import { requireActor } from "../../current-actor";
 import { ManagePanel } from "./manage-panel";
+import { CommentBox } from "./comment-box";
 export const instant = false;
 
 export default async function RequestDetailPage({
@@ -97,6 +98,7 @@ export default async function RequestDetailPage({
             ))}
           </ul>
         )}
+        <CommentBox actor={actor} requestId={request.id} />
       </section>
 
       {/* ── Historial de cambios ── */}

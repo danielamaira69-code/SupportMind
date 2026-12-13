@@ -2,6 +2,7 @@
 import type { RequestDetail, RequestSummary } from "@/domain/entities/request";
 import type { Priority, RequestStatus } from "@/domain/enums/request";
 import type {
+  NewComment,
   NewRequest,
   RequestChange,
   RequestRepository,
@@ -62,6 +63,11 @@ export class PrismaRequestRepository implements RequestRepository {
       },
       select: { id: true },
     });
+  }
+
+    // ── COMENTAR: un INSERT en la tabla RequestComment ──
+  async addComment(data: NewComment): Promise<void> {
+    await prisma.requestComment.create({ data });
   }
 
   // ── LISTAR: más recientes primero, con tope hasta añadir paginación (3c) ──

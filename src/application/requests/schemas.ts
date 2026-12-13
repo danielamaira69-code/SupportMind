@@ -21,3 +21,13 @@ export const changeRequestSchema = z.object({
   priority: z.enum(PRIORITIES).optional(),
   assignedAgentId: z.uuid().nullable().optional(),
 });
+
+// Un comentario: texto obligatorio y visibilidad (pública por defecto).
+export const addCommentSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, "Escribe un comentario")
+    .max(2000, "El comentario no puede superar 2000 caracteres"),
+  visibility: z.enum(["PUBLIC", "INTERNAL"]).default("PUBLIC"),
+});
