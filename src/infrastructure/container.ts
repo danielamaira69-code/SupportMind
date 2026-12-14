@@ -1,28 +1,67 @@
+import { makeAiOrchestrator } from "@/application/ai/ai-orchestrator";
 import { makeAuthenticateUser } from "@/application/auth/authenticate-user";
 import { makeRegisterClient } from "@/application/auth/register-client";
+import { makeAddComment } from "@/application/requests/add-comment";
+import { makeAnalyzeRequest } from "@/application/requests/analyze-request";
 import { makeChangeRequest } from "@/application/requests/change-request";
 import { makeCreateRequest } from "@/application/requests/create-request";
+import { makeDeleteRequest } from "@/application/requests/delete-request";
+import { makeEditRequest } from "@/application/requests/edit-request";
 import { makeGetAssignableAgents } from "@/application/requests/get-assignable-agents";
 import { makeGetRequest } from "@/application/requests/get-request";
 import { makeListRequests } from "@/application/requests/list-requests";
+import { makeRateSatisfaction } from "@/application/requests/rate-satisfaction";
+import { makeRetryAnalysis } from "@/application/requests/retry-analysis";
+import type { AiProvider } from "@/domain/ports/ai-provider";
 import { BcryptHasher } from "@/infrastructure/auth/bcrypt-hasher";
+import { getEnv } from "@/infrastructure/config/env";
+import { GeminiProvider } from "@/infrastructure/ai/gemini-provider";
+import { GroqProvider } from "@/infrastructure/ai/groq-provider";
+import { PrismaAnalysisRepository } from "@/infrastructure/db/repositories/prisma-analysis.repository";
 import { PrismaRequestRepository } from "@/infrastructure/db/repositories/prisma-request.repository";
 import { PrismaUserRepository } from "@/infrastructure/db/repositories/prisma-user.repository";
-import { makeAddComment } from "@/application/requests/add-comment";
-import { makeDeleteRequest } from "@/application/requests/delete-request";
-import { makeEditRequest } from "@/application/requests/edit-request";
-import { makeRateSatisfaction } from "@/application/requests/rate-satisfaction";
+import { PgBossQueue } from "@/infrastructure/queue/pg-boss-queue";
+
+// Modelos por defecto (gratuitos, verificados en la documentación oficial).
+// Se pueden cambiar con GEMINI_MODEL / GROQ_MODEL sin tocar el código.
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+
+const env = getEnv();
 
 const users = new PrismaUserRepository();
 const requests = new PrismaRequestRepository();
+const analysis = new PrismaAnalysisRepository();
 const hasher = new BcryptHasher();
+const queue = new PgBossQueue();
+
+// Proveedores disponibles: solo existen los que tienen clave en .env.
+const available: Record<string, AiProvider | undefined> = {
+  gemini: env.GEMINI_API_KEY
+    ? new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
+    : undefined,
+  groq: env.GROQ_API_KEY
+    ? new GroqProvider(env.GROQ_API_KEY, env.GROQ_MODEL || DEFAULT_GROQ_MODEL)
+    : undefined,
+};
+
+// El ORDEN importa: el primero es el principal, los siguientes son respaldo.
+// Se define con AI_PROVIDER_ORDER (por defecto "gemini,groq"). Los nombres
+// desconocidos y los proveedores sin clave se ignoran; los repetidos se quitan.
+const order = (env.AI_PROVIDER_ORDER || "gemini,groq")
+  .split(",")
+  .map((name) => name.trim().toLowerCase());
+const providers: AiProvider[] = [...new Set(order)]
+  .map((name) => available[name])
+  .filter((provider): provider is AiProvider => provider !== undefined);
+const generateAnalysis = makeAiOrchestrator({ providers, timeoutMs: env.AI_TIMEOUT_MS });
 
 export const container = {
   // Acceso
   authenticateUser: makeAuthenticateUser({ users, hasher }),
   registerClient: makeRegisterClient({ users, hasher }),
   // Solicitudes
-  createRequest: makeCreateRequest({ requests }),
+  createRequest: makeCreateRequest({ requests, queue }),
   listRequests: makeListRequests({ requests }),
   getRequest: makeGetRequest({ requests }),
   changeRequest: makeChangeRequest({ requests, users }),
@@ -31,4 +70,13 @@ export const container = {
   editRequest: makeEditRequest({ requests }),
   deleteRequest: makeDeleteRequest({ requests }),
   rateSatisfaction: makeRateSatisfaction({ requests }),
+  // IA y trabajos en segundo plano
+  analyzeRequest: makeAnalyzeRequest({ analysis, generate: generateAnalysis }),
+  retryAnalysis: makeRetryAnalysis({ requests, analysis, queue }),
+  // Lo usa el worker para el barrido (no hay actor: es el sistema)
+  requeueStaleAnalyses: (olderThan: Date) => analysis.requeueStale(olderThan),
+  aiProviders: providers,
+  aiProviderNames: providers.map((provider) => provider.name),
+  // Para el diagnóstico (npm run ai:check)
+  getAnalysisCatalog: () => analysis.getCatalog(),
 };

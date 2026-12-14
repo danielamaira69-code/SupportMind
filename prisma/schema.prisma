@@ -36,6 +36,12 @@ enum AiStatus {
   FAILED
 }
 
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
 // INTERNAL: solo agentes y admin. PUBLIC: también lo ve el cliente.
 enum CommentVisibility {
   INTERNAL
@@ -117,14 +123,41 @@ model SupportRequest {
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
-  comments RequestComment[]
-  history  RequestHistory[]
+  comments   RequestComment[]
+  history    RequestHistory[]
+  aiAnalyses AiAnalysis[]
 
+  @@index([aiStatus, updatedAt]) // el barrido busca solicitudes sin analizar
   @@index([status, priority])
   @@index([assignedAgentId])
   @@index([customerId])
   @@index([categoryId])
   @@index([createdAt])
+}
+
+// ── Análisis de IA: un registro por análisis realizado ───
+// Se conserva la respuesta cruda para poder auditar qué dijo el modelo.
+model AiAnalysis {
+  id           String    @id @default(uuid())
+  provider     String // "gemini" o "groq"
+  model        String
+  latencyMs    Int
+  fallbackUsed Boolean   @default(false) // true = respondió el proveedor de respaldo
+  category     String
+  intent       String
+  sentiment    Sentiment
+  priority     Priority // prioridad SUGERIDA; el agente decide
+  department   String
+  keywords     String[]
+  summary      String
+  recommendation String
+  rawResponse  String
+  createdAt    DateTime  @default(now())
+
+  requestId String
+  request   SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
 }
 
 // ── Comentarios ──────────────────────────────────────────

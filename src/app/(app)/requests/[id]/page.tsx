@@ -13,6 +13,7 @@ import { formatDateTime } from "@/presentation/format";
 import { requireActor } from "../../current-actor";
 import { ManagePanel } from "./manage-panel";
 import { CommentBox } from "./comment-box";
+import { AiPanel } from "./ai-panel";
 import { EditPanel } from "./edit-panel";
 import { SatisfactionBox } from "./satisfaction-box";
 export const instant = false;
@@ -71,6 +72,8 @@ export default async function RequestDetailPage({
       </dl>
 
       <ManagePanel actor={actor} request={request} />
+
+      <AiPanel request={request} />
 
       {/* ── Descripción ── */}
       <section className="mt-8">

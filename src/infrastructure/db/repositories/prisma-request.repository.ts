@@ -131,7 +131,10 @@ export class PrismaRequestRepository implements RequestRepository {
   }
 
   // ── DETALLE: con comentarios (filtrados por visibilidad) e historial ──
-  async findById(id: string, options: { includeInternalComments: boolean }) {
+  async findById(
+    id: string,
+    options: { includeInternalComments: boolean; includeAnalysis: boolean },
+  ) {
     const row = await prisma.supportRequest.findFirst({
       where: { id, deletedAt: null },
       include: {
@@ -148,9 +151,17 @@ export class PrismaRequestRepository implements RequestRepository {
           orderBy: { createdAt: "asc" },
           include: { actor: { select: { name: true } } },
         },
+        // Solo el análisis más reciente, y solo si el actor puede verlo:
+        // con take: 0 la consulta no trae nada para un cliente.
+        aiAnalyses: {
+          orderBy: { createdAt: "desc" },
+          take: options.includeAnalysis ? 1 : 0,
+        },
       },
     });
     if (!row) return null;
+
+    const latest = row.aiAnalyses[0];
 
     const detail: RequestDetail = {
       ...toSummary(row),
@@ -160,6 +171,28 @@ export class PrismaRequestRepository implements RequestRepository {
       departmentName: row.department?.name ?? null,
       resolvedAt: row.resolvedAt,
       satisfactionScore: row.satisfactionScore,
+      ai: options.includeAnalysis
+        ? {
+            status: row.aiStatus,
+            analysis: latest
+              ? {
+                  category: latest.category,
+                  intent: latest.intent,
+                  sentiment: latest.sentiment,
+                  priority: latest.priority,
+                  department: latest.department,
+                  keywords: latest.keywords,
+                  summary: latest.summary,
+                  recommendation: latest.recommendation,
+                  provider: latest.provider,
+                  model: latest.model,
+                  latencyMs: latest.latencyMs,
+                  fallbackUsed: latest.fallbackUsed,
+                  createdAt: latest.createdAt,
+                }
+              : null,
+          }
+        : null,
       comments: row.comments.map((c) => ({
         id: c.id,
         content: c.content,

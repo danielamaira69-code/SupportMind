@@ -127,6 +127,23 @@ export async function deleteRequestAction(id: string): Promise<ChangeState> {
   redirect("/requests");
 }
 
+// ── Acción 6: reintentar el análisis de IA (etapa 4) ──
+// Solo la ve el personal. Los errores de permiso se ignoran en silencio:
+// un cliente nunca llega aquí porque el botón no existe para él, y si
+// alguien forzara la llamada, el caso de uso ya lo rechazó.
+export async function retryAnalysisAction(id: string): Promise<void> {
+  const actor = await requireActor();
+
+  try {
+    await container.retryAnalysis(actor, id);
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) return;
+    throw error;
+  }
+
+  revalidatePath(`/requests/${id}`);
+}
+
 // ── Acción 5: valorar la atención (3c-2c) ──
 export async function rateSatisfactionAction(
   id: string,

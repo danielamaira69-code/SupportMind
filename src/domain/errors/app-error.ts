@@ -25,6 +25,14 @@ export class InvalidTransitionError extends AppError {
   }
 }
 
+// Ningún proveedor de IA pudo dar una respuesta válida.
+// "details" guarda qué falló en cada uno (para los registros del worker).
+export class AiUnavailableError extends AppError {
+  constructor(readonly details: string[]) {
+    super("El servicio de IA no está disponible en este momento");
+  }
+}
+
 // El agente elegido no existe, está inactivo o no es agente.
 export class InvalidAssignmentError extends AppError {
   constructor() {

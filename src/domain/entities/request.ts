@@ -1,3 +1,4 @@
+import type { AiInfo } from "@/domain/entities/ai-analysis";
 import type {
   CommentVisibility,
   HistoryAction,
@@ -42,6 +43,7 @@ export interface RequestDetail extends RequestSummary {
   departmentName: string | null;
   resolvedAt: Date | null;
   satisfactionScore: number | null; // 1 a 5, lo registra el cliente
+  ai: AiInfo | null; // null para clientes: el análisis es interno
   comments: CommentView[];
   history: HistoryView[];
 }

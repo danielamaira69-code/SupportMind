@@ -63,7 +63,9 @@ export interface RequestRepository {
   list(scope: RequestScope, filters: RequestFilters, page: PageParams): Promise<RequestPage>;
   findById(
     id: string,
-    options: { includeInternalComments: boolean },
+    // Ambos flags se aplican EN LA CONSULTA: lo que el actor no puede ver
+    // ni siquiera sale de la base de datos.
+    options: { includeInternalComments: boolean; includeAnalysis: boolean },
   ): Promise<RequestDetail | null>;
   getState(id: string): Promise<RequestState | null>;
   update(id: string, change: RequestChange): Promise<void>;

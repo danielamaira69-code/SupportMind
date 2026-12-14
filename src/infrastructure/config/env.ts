@@ -22,13 +22,18 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().int().positive(),
   EMAIL_FROM: z.string().min(1),
 
-  // Opcionales por ahora: .optional() permite que falten.
-  // En la Etapa 4 las volveremos obligatorias.
+  // IA: las claves son opcionales a propósito. Cada proveedor solo se activa
+  // si tiene clave; sin ninguna, la app funciona y el análisis queda como
+  // "falló / reintentar". Una variable vacía (GEMINI_API_KEY=) cuenta como
+  // ausente: el contenedor la ignora.
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().optional(),
-  XAI_API_KEY: z.string().optional(),
-  GROK_MODEL: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: z.string().optional(),
+  // Orden de los proveedores separado por comas; el primero es el principal.
+  // Vacío = "gemini,groq". Para priorizar la velocidad: "groq,gemini".
+  AI_PROVIDER_ORDER: z.string().optional(),
 });
 
 // 2. TIPO DERIVADO 
