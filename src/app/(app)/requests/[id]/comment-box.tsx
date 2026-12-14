@@ -1,15 +1,18 @@
-//une el formulario con la acción y le dice si el rol puede escribir internos. Mismo patrón que manage-panel.tsx.
+// Une el formulario con las acciones y determina qué controles puede usar cada rol.
 
-import { canSeeInternalComments, type Actor } from "@/domain/rules/request-access";
+import type { Actor } from "@/domain/rules/request-access";
+import { canSeeInternalComments } from "@/domain/rules/request-access";
+import { canManageRequest } from "@/domain/rules/request-workflow";
 import { CommentForm } from "@/presentation/components/features/requests/comment-form";
-import { addCommentAction } from "./actions";
+import { addCommentAction, generateReplyAction } from "./actions";
 
 export function CommentBox({ actor, requestId }: { actor: Actor; requestId: string }) {
   return (
     <CommentForm
-      // bind fija el id de la solicitud como primer argumento de la acción.
       action={addCommentAction.bind(null, requestId)}
+      generateAction={generateReplyAction.bind(null, requestId)}
       canWriteInternal={canSeeInternalComments(actor)}
+      canAssist={canManageRequest(actor)}
     />
   );
 }

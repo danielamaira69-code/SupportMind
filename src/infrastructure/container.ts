@@ -1,4 +1,5 @@
 import { makeAiOrchestrator } from "@/application/ai/ai-orchestrator";
+import { makeAiReplyGenerator } from "@/application/ai/generate-reply";
 import { makeAuthenticateUser } from "@/application/auth/authenticate-user";
 import { makeRegisterClient } from "@/application/auth/register-client";
 import { makeAddComment } from "@/application/requests/add-comment";
@@ -7,6 +8,7 @@ import { makeChangeRequest } from "@/application/requests/change-request";
 import { makeCreateRequest } from "@/application/requests/create-request";
 import { makeDeleteRequest } from "@/application/requests/delete-request";
 import { makeEditRequest } from "@/application/requests/edit-request";
+import { makeGenerateReply } from "@/application/requests/generate-reply";
 import { makeGetAssignableAgents } from "@/application/requests/get-assignable-agents";
 import { makeGetRequest } from "@/application/requests/get-request";
 import { makeListRequests } from "@/application/requests/list-requests";
@@ -55,6 +57,10 @@ const providers: AiProvider[] = [...new Set(order)]
   .map((name) => available[name])
   .filter((provider): provider is AiProvider => provider !== undefined);
 const generateAnalysis = makeAiOrchestrator({ providers, timeoutMs: env.AI_TIMEOUT_MS });
+const generateAiReply = makeAiReplyGenerator({
+  providers,
+  timeoutMs: env.AI_TIMEOUT_MS,
+});
 
 export const container = {
   // Acceso
@@ -73,6 +79,7 @@ export const container = {
   // IA y trabajos en segundo plano
   analyzeRequest: makeAnalyzeRequest({ analysis, generate: generateAnalysis }),
   retryAnalysis: makeRetryAnalysis({ requests, analysis, queue }),
+  generateReply: makeGenerateReply({ requests, generate: generateAiReply }),
   // Lo usa el worker para el barrido (no hay actor: es el sistema)
   requeueStaleAnalyses: (olderThan: Date) => analysis.requeueStale(olderThan),
   aiProviders: providers,

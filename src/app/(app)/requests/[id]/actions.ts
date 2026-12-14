@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import {
+  AiUnavailableError,
   ForbiddenError,
   InvalidAssignmentError,
   InvalidTransitionError,
   NotFoundError,
 } from "@/domain/errors/app-error";
 import { container } from "@/infrastructure/container";
+import type { AiReplyActionState } from "@/presentation/components/features/requests/comment-form";
 import type { ChangeState } from "@/presentation/components/features/requests/request-manage-form";
 import { requireActor } from "../../current-actor";
 
@@ -127,7 +129,7 @@ export async function deleteRequestAction(id: string): Promise<ChangeState> {
   redirect("/requests");
 }
 
-// ── Acción 6: reintentar el análisis de IA (etapa 4) ──
+// ── Acción 5: reintentar el análisis de IA (etapa 4) ──
 // Solo la ve el personal. Los errores de permiso se ignoran en silencio:
 // un cliente nunca llega aquí porque el botón no existe para él, y si
 // alguien forzara la llamada, el caso de uso ya lo rechazó.
@@ -144,7 +146,44 @@ export async function retryAnalysisAction(id: string): Promise<void> {
   revalidatePath(`/requests/${id}`);
 }
 
-// ── Acción 5: valorar la atención (3c-2c) ──
+// ── Acción 6: generar un borrador de respuesta asistido por IA (etapa 5) ──
+export async function generateReplyAction(
+  requestId: string,
+  previous: AiReplyActionState,
+  _formData: FormData,
+): Promise<AiReplyActionState> {
+  const actor = await requireActor();
+
+  try {
+    const result = await container.generateReply(actor, requestId);
+    return {
+      status: "success",
+      message: "Borrador generado. Revísalo y edítalo antes de enviarlo.",
+      draft: result.draft,
+      provider: result.provider,
+      fallbackUsed: result.fallbackUsed,
+      latencyMs: result.latencyMs,
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) {
+      return {
+        ...previous,
+        status: "error",
+        message: "No tienes permiso para generar una respuesta en esta solicitud.",
+      };
+    }
+    if (error instanceof AiUnavailableError) {
+      return {
+        ...previous,
+        status: "error",
+        message: "No fue posible generar la respuesta. Inténtalo nuevamente.",
+      };
+    }
+    throw error;
+  }
+}
+
+// ── Acción 7: valorar la atención (3c-2c) ──
 export async function rateSatisfactionAction(
   id: string,
   _previous: ChangeState,
