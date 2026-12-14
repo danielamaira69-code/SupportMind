@@ -152,6 +152,7 @@ export async function generateReplyAction(
   previous: AiReplyActionState,
   _formData: FormData,
 ): Promise<AiReplyActionState> {
+  void _formData; // La acción usa useActionState, pero no necesita campos del formulario.
   const actor = await requireActor();
 
   try {
