@@ -10,7 +10,10 @@ export const authConfig = {
     authorized({ auth, request }) {
       const path = request.nextUrl.pathname;
       const user = auth?.user;
-      const isAuthPage = path.startsWith("/login") || path.startsWith("/register");
+      // Páginas de acceso: solo para quien NO ha iniciado sesión.
+      const isAuthPage = ["/login", "/register", "/forgot-password", "/reset-password"].some(
+        (prefix) => path.startsWith(prefix),
+      );
 
       if (path === "/") return true;
       if (isAuthPage) {

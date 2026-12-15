@@ -21,6 +21,9 @@ const envSchema = z.object({
   // z.coerce.number() lo convierte a número; int().positive() exige entero > 0.
   SMTP_PORT: z.coerce.number().int().positive(),
   EMAIL_FROM: z.string().min(1),
+  // Solo para un SMTP real (Mailpit local no los necesita). Vacío = sin autenticación.
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
 
   // IA: las claves son opcionales a propósito. Cada proveedor solo se activa
   // si tiene clave; sin ninguna, la app funciona y el análisis queda como

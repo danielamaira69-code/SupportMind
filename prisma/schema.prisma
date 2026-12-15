@@ -54,6 +54,12 @@ enum ReplyDraftStatus {
   DISCARDED
 }
 
+// Tipo de intento que se cuenta para limitar la fuerza bruta.
+enum AuthAttemptKind {
+  LOGIN
+  PASSWORD_RESET
+}
+
 enum HistoryAction {
   CREATED
   STATUS_CHANGED
@@ -85,6 +91,7 @@ model User {
   historyEntries   RequestHistory[]
   replyDraftsCreated ReplyDraft[] @relation("ReplyDraftCreator")
   replyDraftsApproved ReplyDraft[] @relation("ReplyDraftApprover")
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Department {
@@ -230,4 +237,33 @@ model ReplyDraft {
 
   @@index([requestId, createdAt])
   @@index([status, createdAt])
+}
+
+// Token de recuperación de contraseña. Solo se guarda su HASH (sha256): si la
+// base se filtrara, los hashes no sirven para entrar. Un solo uso (usedAt) y
+// con vencimiento (expiresAt).
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Intentos fallidos / solicitudes recientes para limitar abusos. El
+// identificador es un HMAC del correo o de la IP: nunca se guarda en claro.
+model AuthAttempt {
+  id         String          @id @default(uuid())
+  kind       AuthAttemptKind
+  identifier String
+  createdAt  DateTime        @default(now())
+
+  @@index([kind, identifier, createdAt])
+  @@index([createdAt])
 }

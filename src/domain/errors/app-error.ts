@@ -39,3 +39,11 @@ export class InvalidAssignmentError extends AppError {
     super("El agente seleccionado no es válido");
   }
 }
+
+// El enlace de recuperación no existe, ya se usó o venció. Es el mismo error
+// en los tres casos para no dar pistas.
+export class InvalidResetTokenError extends AppError {
+  constructor() {
+    super("El enlace no es válido o ya venció");
+  }
+}
