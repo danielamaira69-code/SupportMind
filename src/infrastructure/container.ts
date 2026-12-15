@@ -1,5 +1,6 @@
 import { makeAiOrchestrator } from "@/application/ai/ai-orchestrator";
 import { makeAiReplyGenerator } from "@/application/ai/generate-reply";
+import { makeAiContextSummarizer } from "@/application/ai/summarize-context";
 import { makeAuthenticateUser } from "@/application/auth/authenticate-user";
 import { makeRegisterClient } from "@/application/auth/register-client";
 import { makeAddComment } from "@/application/requests/add-comment";
@@ -7,13 +8,17 @@ import { makeAnalyzeRequest } from "@/application/requests/analyze-request";
 import { makeChangeRequest } from "@/application/requests/change-request";
 import { makeCreateRequest } from "@/application/requests/create-request";
 import { makeDeleteRequest } from "@/application/requests/delete-request";
+import { makeDiscardReplyDraft } from "@/application/requests/discard-reply-draft";
 import { makeEditRequest } from "@/application/requests/edit-request";
 import { makeGenerateReply } from "@/application/requests/generate-reply";
+import { makeGetActiveReplyDraft } from "@/application/requests/get-active-reply-draft";
 import { makeGetAssignableAgents } from "@/application/requests/get-assignable-agents";
 import { makeGetRequest } from "@/application/requests/get-request";
 import { makeListRequests } from "@/application/requests/list-requests";
+import { makePublishReplyDraft } from "@/application/requests/publish-reply-draft";
 import { makeRateSatisfaction } from "@/application/requests/rate-satisfaction";
 import { makeRetryAnalysis } from "@/application/requests/retry-analysis";
+import { makeSummarizeRequestContext } from "@/application/requests/summarize-request-context";
 import type { AiProvider } from "@/domain/ports/ai-provider";
 import { BcryptHasher } from "@/infrastructure/auth/bcrypt-hasher";
 import { getEnv } from "@/infrastructure/config/env";
@@ -21,6 +26,7 @@ import { GeminiProvider } from "@/infrastructure/ai/gemini-provider";
 import { GroqProvider } from "@/infrastructure/ai/groq-provider";
 import { PrismaAnalysisRepository } from "@/infrastructure/db/repositories/prisma-analysis.repository";
 import { PrismaRequestRepository } from "@/infrastructure/db/repositories/prisma-request.repository";
+import { PrismaReplyDraftRepository } from "@/infrastructure/db/repositories/prisma-reply-draft.repository";
 import { PrismaUserRepository } from "@/infrastructure/db/repositories/prisma-user.repository";
 import { PgBossQueue } from "@/infrastructure/queue/pg-boss-queue";
 
@@ -33,6 +39,7 @@ const env = getEnv();
 
 const users = new PrismaUserRepository();
 const requests = new PrismaRequestRepository();
+const replyDrafts = new PrismaReplyDraftRepository();
 const analysis = new PrismaAnalysisRepository();
 const hasher = new BcryptHasher();
 const queue = new PgBossQueue();
@@ -61,6 +68,10 @@ const generateAiReply = makeAiReplyGenerator({
   providers,
   timeoutMs: env.AI_TIMEOUT_MS,
 });
+const summarizeAiContext = makeAiContextSummarizer({
+  providers,
+  timeoutMs: env.AI_TIMEOUT_MS,
+});
 
 export const container = {
   // Acceso
@@ -79,7 +90,11 @@ export const container = {
   // IA y trabajos en segundo plano
   analyzeRequest: makeAnalyzeRequest({ analysis, generate: generateAnalysis }),
   retryAnalysis: makeRetryAnalysis({ requests, analysis, queue }),
-  generateReply: makeGenerateReply({ requests, generate: generateAiReply }),
+  generateReply: makeGenerateReply({ requests, generate: generateAiReply, drafts: replyDrafts }),
+  summarizeContext: makeSummarizeRequestContext({ requests, summarize: summarizeAiContext }),
+  getActiveReplyDraft: makeGetActiveReplyDraft({ requests, drafts: replyDrafts }),
+  discardReplyDraft: makeDiscardReplyDraft({ requests, drafts: replyDrafts }),
+  publishReplyDraft: makePublishReplyDraft({ requests, drafts: replyDrafts }),
   // Lo usa el worker para el barrido (no hay actor: es el sistema)
   requeueStaleAnalyses: (olderThan: Date) => analysis.requeueStale(olderThan),
   aiProviders: providers,

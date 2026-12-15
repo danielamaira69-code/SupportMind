@@ -12,4 +12,5 @@ export type HistoryAction =
   | "ASSIGNED"
   | "EDITED" // título y/o descripción modificados
   | "DELETED" // borrado lógico
-  | "SATISFACTION_RATED"; // el cliente valoró la atención
+  | "SATISFACTION_RATED" // el cliente valoró la atención
+  | "REPLY_PUBLISHED"; // un borrador asistido fue aprobado y publicado

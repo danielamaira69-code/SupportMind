@@ -48,6 +48,12 @@ enum CommentVisibility {
   PUBLIC
 }
 
+enum ReplyDraftStatus {
+  DRAFT
+  PUBLISHED
+  DISCARDED
+}
+
 enum HistoryAction {
   CREATED
   STATUS_CHANGED
@@ -56,6 +62,7 @@ enum HistoryAction {
   EDITED
   DELETED
   SATISFACTION_RATED
+  REPLY_PUBLISHED
 }
 
 // ── User ─────────────────────────────────────────────────
@@ -76,6 +83,8 @@ model User {
   requestsAssigned SupportRequest[] @relation("RequestAgent")
   comments         RequestComment[]
   historyEntries   RequestHistory[]
+  replyDraftsCreated ReplyDraft[] @relation("ReplyDraftCreator")
+  replyDraftsApproved ReplyDraft[] @relation("ReplyDraftApprover")
 }
 
 model Department {
@@ -126,6 +135,7 @@ model SupportRequest {
   comments   RequestComment[]
   history    RequestHistory[]
   aiAnalyses AiAnalysis[]
+  replyDrafts ReplyDraft[]
 
   @@index([aiStatus, updatedAt]) // el barrido busca solicitudes sin analizar
   @@index([status, priority])
@@ -193,4 +203,31 @@ model RequestHistory {
   actor   User   @relation(fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([requestId, createdAt])
+}
+
+
+// Borradores generados por IA: se conservan para trazabilidad y nunca se
+// publican automáticamente. La publicación requiere aprobación humana.
+model ReplyDraft {
+  id           String           @id @default(uuid())
+  suggestedText String
+  editedText   String?
+  status       ReplyDraftStatus @default(DRAFT)
+  provider     String
+  model        String
+  latencyMs    Int
+  fallbackUsed Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  approvedAt   DateTime?
+
+  requestId String
+  request   SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy User @relation("ReplyDraftCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedById String?
+  approvedBy User? @relation("ReplyDraftApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([requestId, createdAt])
+  @@index([status, createdAt])
 }

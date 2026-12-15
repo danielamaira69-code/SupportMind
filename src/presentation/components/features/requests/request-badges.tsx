@@ -23,6 +23,7 @@ export const HISTORY_LABELS: Record<HistoryAction, string> = {
   EDITED: "Solicitud editada",
   DELETED: "Solicitud eliminada",
   SATISFACTION_RATED: "Valoración de satisfacción",
+  REPLY_PUBLISHED: "Respuesta asistida publicada",
 };
 
 // Texto que acompaña a cada entrada del historial:

@@ -1,6 +1,7 @@
--- Etapa 4: análisis de IA
+-- CreateEnum
 CREATE TYPE "Sentiment" AS ENUM ('POSITIVE', 'NEUTRAL', 'NEGATIVE');
 
+-- CreateTable
 CREATE TABLE "AiAnalysis" (
     "id" TEXT NOT NULL,
     "provider" TEXT NOT NULL,
@@ -22,13 +23,11 @@ CREATE TABLE "AiAnalysis" (
     CONSTRAINT "AiAnalysis_pkey" PRIMARY KEY ("id")
 );
 
-CREATE INDEX "SupportRequest_aiStatus_updatedAt_idx"
-ON "SupportRequest"("aiStatus", "updatedAt");
+-- CreateIndex
+CREATE INDEX "AiAnalysis_requestId_createdAt_idx" ON "AiAnalysis"("requestId", "createdAt");
 
-CREATE INDEX "AiAnalysis_requestId_createdAt_idx"
-ON "AiAnalysis"("requestId", "createdAt");
+-- CreateIndex
+CREATE INDEX "SupportRequest_aiStatus_updatedAt_idx" ON "SupportRequest"("aiStatus", "updatedAt");
 
-ALTER TABLE "AiAnalysis"
-ADD CONSTRAINT "AiAnalysis_requestId_fkey"
-FOREIGN KEY ("requestId") REFERENCES "SupportRequest"("id")
-ON DELETE CASCADE ON UPDATE CASCADE;
+-- AddForeignKey
+ALTER TABLE "AiAnalysis" ADD CONSTRAINT "AiAnalysis_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "SupportRequest"("id") ON DELETE CASCADE ON UPDATE CASCADE;

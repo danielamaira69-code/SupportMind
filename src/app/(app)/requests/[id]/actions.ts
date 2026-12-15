@@ -11,7 +11,11 @@ import {
   NotFoundError,
 } from "@/domain/errors/app-error";
 import { container } from "@/infrastructure/container";
-import type { AiReplyActionState } from "@/presentation/components/features/requests/comment-form";
+import type {
+  AiReplyActionState,
+  AiSummaryActionState,
+  DraftMutationState,
+} from "@/presentation/components/features/requests/comment-form";
 import type { ChangeState } from "@/presentation/components/features/requests/request-manage-form";
 import { requireActor } from "../../current-actor";
 
@@ -130,9 +134,6 @@ export async function deleteRequestAction(id: string): Promise<ChangeState> {
 }
 
 // ── Acción 5: reintentar el análisis de IA (etapa 4) ──
-// Solo la ve el personal. Los errores de permiso se ignoran en silencio:
-// un cliente nunca llega aquí porque el botón no existe para él, y si
-// alguien forzara la llamada, el caso de uso ya lo rechazó.
 export async function retryAnalysisAction(id: string): Promise<void> {
   const actor = await requireActor();
 
@@ -146,31 +147,56 @@ export async function retryAnalysisAction(id: string): Promise<void> {
   revalidatePath(`/requests/${id}`);
 }
 
-// ── Acción 6: generar un borrador de respuesta asistido por IA (etapa 5) ──
+const MODE_SUCCESS_MESSAGE: Record<string, string> = {
+  suggest: "Borrador generado. Revísalo y edítalo antes de enviarlo.",
+  formal: "Borrador ajustado a tono formal. Revísalo antes de enviarlo.",
+  friendly: "Borrador ajustado a tono cercano. Revísalo antes de enviarlo.",
+  shorter: "Versión más corta generada. Revísala antes de enviarla.",
+  improve: "Redacción mejorada. Revísala antes de enviarla.",
+};
+
+// ── Acción 6: generar o ajustar un borrador asistido por IA (etapa 5) ──
 export async function generateReplyAction(
   requestId: string,
   previous: AiReplyActionState,
-  _formData: FormData,
+  formData: FormData,
 ): Promise<AiReplyActionState> {
-  void _formData; // La acción usa useActionState, pero no necesita campos del formulario.
   const actor = await requireActor();
 
+  const rawMode = formData.get("mode");
+  const rawCurrentDraft = formData.get("currentDraft");
+  const rawReplaceId = formData.get("replaceDraftId");
+
   try {
-    const result = await container.generateReply(actor, requestId);
+    const result = await container.generateReply(actor, requestId, {
+      mode: rawMode ? String(rawMode) : undefined,
+      currentDraft: rawCurrentDraft ? String(rawCurrentDraft) : undefined,
+      replaceDraftId: rawReplaceId ? String(rawReplaceId) : undefined,
+    });
+    revalidatePath(`/requests/${requestId}`);
     return {
       status: "success",
-      message: "Borrador generado. Revísalo y edítalo antes de enviarlo.",
+      message: MODE_SUCCESS_MESSAGE[result.mode] ?? MODE_SUCCESS_MESSAGE.suggest,
       draft: result.draft,
+      draftId: result.draftId,
+      mode: result.mode,
       provider: result.provider,
       fallbackUsed: result.fallbackUsed,
       latencyMs: result.latencyMs,
     };
   } catch (error) {
+    if (error instanceof ZodError) {
+      return {
+        ...previous,
+        status: "error",
+        message: error.issues[0]?.message ?? "No se pudo procesar la solicitud del asistente.",
+      };
+    }
     if (error instanceof NotFoundError || error instanceof ForbiddenError) {
       return {
         ...previous,
         status: "error",
-        message: "No tienes permiso para generar una respuesta en esta solicitud.",
+        message: "No tienes permiso para usar el asistente en esta solicitud.",
       };
     }
     if (error instanceof AiUnavailableError) {
@@ -184,7 +210,97 @@ export async function generateReplyAction(
   }
 }
 
-// ── Acción 7: valorar la atención (3c-2c) ──
+// ── Acción 7: resumir el contexto de la solicitud para el personal (etapa 5) ──
+export async function summarizeContextAction(
+  requestId: string,
+  previous: AiSummaryActionState,
+  _formData: FormData,
+): Promise<AiSummaryActionState> {
+  void _formData;
+  const actor = await requireActor();
+
+  try {
+    const result = await container.summarizeContext(actor, requestId);
+    return {
+      status: "success",
+      summary: result.summary,
+      keyPoints: result.keyPoints,
+      provider: result.provider,
+      fallbackUsed: result.fallbackUsed,
+      latencyMs: result.latencyMs,
+      generatedAt: Date.now(),
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) {
+      return {
+        ...previous,
+        status: "error",
+        message: "No tienes permiso para resumir esta solicitud.",
+      };
+    }
+    if (error instanceof AiUnavailableError) {
+      return {
+        ...previous,
+        status: "error",
+        message: "No fue posible resumir el contexto. Inténtalo nuevamente.",
+      };
+    }
+    throw error;
+  }
+}
+
+// ── Acción 8: aprobar y publicar un borrador de IA (etapa 5) ──
+export async function publishReplyDraftAction(
+  requestId: string,
+  _previous: DraftMutationState,
+  formData: FormData,
+): Promise<DraftMutationState> {
+  const actor = await requireActor();
+  const draftId = String(formData.get("draftId") ?? "");
+
+  try {
+    await container.publishReplyDraft(actor, requestId, draftId, {
+      content: String(formData.get("content") ?? ""),
+    });
+  } catch (error) {
+    return errorState(error, { showZodMessage: true });
+  }
+
+  revalidatePath(`/requests/${requestId}`);
+  return {
+    status: "ok",
+    message: "Respuesta aprobada y publicada para el cliente.",
+    draftId,
+  };
+}
+
+// ── Acción 9: descartar un borrador pendiente sin publicar (etapa 5) ──
+export async function discardReplyDraftAction(
+  requestId: string,
+  _previous: DraftMutationState,
+  formData: FormData,
+): Promise<DraftMutationState> {
+  const actor = await requireActor();
+  const draftId = String(formData.get("draftId") ?? "");
+
+  try {
+    await container.discardReplyDraft(actor, requestId, {
+      draftId,
+      editedText: String(formData.get("editedText") ?? ""),
+    });
+  } catch (error) {
+    return errorState(error, { showZodMessage: true });
+  }
+
+  revalidatePath(`/requests/${requestId}`);
+  return {
+    status: "ok",
+    message: "Borrador descartado.",
+    draftId,
+  };
+}
+
+// ── Acción 10: valorar la atención (3c-2c) ──
 export async function rateSatisfactionAction(
   id: string,
   _previous: ChangeState,
