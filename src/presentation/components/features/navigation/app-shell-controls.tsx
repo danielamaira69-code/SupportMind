@@ -1,72 +1,52 @@
-﻿"use client";
+"use client";
 
-import { useEffect } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { LogOut, Loader2 } from "lucide-react";
 
 type Props = {
-  onLogout: () => Promise<void>;
+  role: string;
+  userName?: string | null;
+  userEmail?: string | null;
+  onLogout: () => Promise<void> | void;
 };
 
-function isTypingElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName.toLowerCase();
-  return (
-    tag === "input" ||
-    tag === "textarea" ||
-    tag === "select" ||
-    target.isContentEditable
-  );
-}
+export function AppShellControls({ role, userName, userEmail, onLogout }: Props) {
+  const [signingOut, setSigningOut] = useState(false);
 
-export function AppShellControls({ onLogout }: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (isTypingElement(event.target)) return;
-
-      event.preventDefault();
-      if (pathname === "/dashboard") {
-        router.push("/requests");
-      } else {
-        router.push("/dashboard");
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [pathname, router]);
+  async function handleLogout() {
+    setSigningOut(true);
+    await onLogout();
+  }
 
   return (
-    <header className="border-b border-cocoa-200 bg-cream-50/90 px-6 py-3">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-        <nav className="flex items-center gap-4 text-sm font-medium text-cocoa-700">
-          <Link
-            href="/dashboard"
-            className={pathname === "/dashboard" ? "text-cocoa-950 underline underline-offset-4" : "hover:text-cocoa-950"}
-          >
-            Dashboard
-          </Link>
-          <Link
-            href="/requests"
-            className={pathname?.startsWith("/requests") ? "text-cocoa-950 underline underline-offset-4" : "hover:text-cocoa-950"}
-          >
-            Solicitudes
-          </Link>
-        </nav>
+    <div className="flex items-center gap-3">
+      {(userName || userEmail || role) && (
+        <div
+          data-testid="active-account-badge"
+          className="flex items-center gap-2 rounded-lg border border-beige-200 bg-ivory-50 px-3 py-1.5 text-xs text-cocoa-800"
+        >
+          <span className="max-w-[180px] truncate font-medium text-cocoa-900">
+            {userName || userEmail}
+          </span>
+          <span className="rounded bg-cocoa-800 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ivory-50">
+            {role}
+          </span>
+        </div>
+      )}
 
-        <form action={onLogout}>
-          <button
-            type="submit"
-            className="rounded-md border border-cocoa-300 bg-white px-3 py-1.5 text-xs font-medium text-cocoa-800 hover:bg-cocoa-100"
-          >
-            Cerrar sesión
-          </button>
-        </form>
-      </div>
-    </header>
+      <button
+        type="button"
+        onClick={handleLogout}
+        disabled={signingOut}
+        className="flex items-center gap-1.5 rounded-lg border border-beige-300 bg-ivory-50 px-3 py-1.5 text-sm font-medium text-cocoa-800 transition hover:bg-beige-100 disabled:opacity-60"
+      >
+        {signingOut ? (
+          <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+        ) : (
+          <LogOut size={15} aria-hidden="true" />
+        )}
+        {signingOut ? "Saliendo…" : "Cerrar sesión"}
+      </button>
+    </div>
   );
 }
