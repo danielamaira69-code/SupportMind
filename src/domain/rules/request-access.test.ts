@@ -80,7 +80,7 @@ describe("reglas de acceso a solicitudes", () => {
 
     expect(canRateSatisfaction(client, { ...base, status: "RESOLVED" })).toBe(true);
     expect(canRateSatisfaction(client, { ...base, status: "CLOSED" })).toBe(true);
-    expect(canRateSatisfaction(client, { ...base, status: "OPEN" })).toBe(false);
+    expect(canRateSatisfaction(client, { ...base, status: "IN_PROGRESS" })).toBe(false);
     expect(canRateSatisfaction(client, { ...base, status: "RESOLVED", satisfactionScore: 5 })).toBe(
       false,
     );

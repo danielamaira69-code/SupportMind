@@ -44,7 +44,7 @@ describe("GET /api/attachments/[id]", () => {
       mimeType: "application/pdf",
       storageKey: "req-ajena/file.pdf",
     });
-    getRequestMock.mockRejectedValueOnce(new NotFoundError("Solicitud no encontrada"));
+    getRequestMock.mockRejectedValueOnce(new NotFoundError());
 
     const { GET } = await import("./route");
     const res = await GET(new Request("http://localhost/api/attachments/att-1"), {
