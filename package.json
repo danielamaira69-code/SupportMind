@@ -9,9 +9,11 @@
     "lint": "eslint",
     "db:seed": "tsx prisma/seed.ts",
     "worker": "tsx src/worker/index.ts",
-    "ai:check": "tsx src/worker/ai-check.ts"
+    "ai:check": "tsx src/worker/ai-check.ts",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bcryptjs": "^3.0.3",
@@ -23,6 +25,7 @@
     "pg-boss": "^12.41.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,7 +41,9 @@
     "prisma": "7.10.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "effect": "3.22.1"

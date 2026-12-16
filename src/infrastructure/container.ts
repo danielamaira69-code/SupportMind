@@ -1,3 +1,4 @@
+// Único composition root de la aplicación: conecta casos de uso con repositorios e infraestructura.
 import { makeAiOrchestrator } from "@/application/ai/ai-orchestrator";
 import { makeAiReplyGenerator } from "@/application/ai/generate-reply";
 import { makeAiContextSummarizer } from "@/application/ai/summarize-context";
@@ -8,6 +9,7 @@ import { makeRegisterClient } from "@/application/auth/register-client";
 import { makeRequestPasswordReset } from "@/application/auth/request-password-reset";
 import { makeResetPassword } from "@/application/auth/reset-password";
 import { makeThrottle } from "@/application/auth/throttle";
+import { makeGetDashboardOverview } from "@/application/dashboard/get-dashboard-overview";
 import { makeAddComment } from "@/application/requests/add-comment";
 import { makeAnalyzeRequest } from "@/application/requests/analyze-request";
 import { makeChangeRequest } from "@/application/requests/change-request";
@@ -31,6 +33,7 @@ import { getEnv } from "@/infrastructure/config/env";
 import { GeminiProvider } from "@/infrastructure/ai/gemini-provider";
 import { GroqProvider } from "@/infrastructure/ai/groq-provider";
 import { PrismaAuthAttemptRepository } from "@/infrastructure/db/repositories/prisma-auth-attempt.repository";
+import { PrismaDashboardRepository } from "@/infrastructure/db/repositories/prisma-dashboard.repository";
 import { PrismaPasswordResetRepository } from "@/infrastructure/db/repositories/prisma-password-reset.repository";
 import { NodemailerMailer } from "@/infrastructure/mail/nodemailer-mailer";
 import { PrismaAnalysisRepository } from "@/infrastructure/db/repositories/prisma-analysis.repository";
@@ -39,8 +42,6 @@ import { PrismaReplyDraftRepository } from "@/infrastructure/db/repositories/pri
 import { PrismaUserRepository } from "@/infrastructure/db/repositories/prisma-user.repository";
 import { PgBossQueue } from "@/infrastructure/queue/pg-boss-queue";
 
-// Modelos por defecto (gratuitos, verificados en la documentación oficial).
-// Se pueden cambiar con GEMINI_MODEL / GROQ_MODEL sin tocar el código.
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
@@ -50,15 +51,14 @@ const users = new PrismaUserRepository();
 const requests = new PrismaRequestRepository();
 const replyDrafts = new PrismaReplyDraftRepository();
 const analysis = new PrismaAnalysisRepository();
+const dashboard = new PrismaDashboardRepository();
 const hasher = new BcryptHasher();
 const queue = new PgBossQueue();
 const passwordResets = new PrismaPasswordResetRepository();
 const secureTokens = new CryptoTokens();
 const mailer = new NodemailerMailer();
-// Límite de intentos compartido por el login y la recuperación de contraseña.
 const throttle = makeThrottle({ attempts: new PrismaAuthAttemptRepository(), tokens: secureTokens });
 
-// Proveedores disponibles: solo existen los que tienen clave en .env.
 const available: Record<string, AiProvider | undefined> = {
   gemini: env.GEMINI_API_KEY
     ? new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
@@ -68,9 +68,6 @@ const available: Record<string, AiProvider | undefined> = {
     : undefined,
 };
 
-// El ORDEN importa: el primero es el principal, los siguientes son respaldo.
-// Se define con AI_PROVIDER_ORDER (por defecto "gemini,groq"). Los nombres
-// desconocidos y los proveedores sin clave se ignoran; los repetidos se quitan.
 const order = (env.AI_PROVIDER_ORDER || "gemini,groq")
   .split(",")
   .map((name) => name.trim().toLowerCase());
@@ -102,6 +99,8 @@ export const container = {
   checkResetToken: makeCheckResetToken({ resets: passwordResets, tokens: secureTokens }),
   resetPassword: makeResetPassword({ resets: passwordResets, tokens: secureTokens, hasher }),
   registerClient: makeRegisterClient({ users, hasher }),
+  // Panel
+  getDashboardOverview: makeGetDashboardOverview({ dashboard }),
   // Solicitudes
   createRequest: makeCreateRequest({ requests, queue }),
   listRequests: makeListRequests({ requests }),
@@ -120,10 +119,8 @@ export const container = {
   getActiveReplyDraft: makeGetActiveReplyDraft({ requests, drafts: replyDrafts }),
   discardReplyDraft: makeDiscardReplyDraft({ requests, drafts: replyDrafts }),
   publishReplyDraft: makePublishReplyDraft({ requests, drafts: replyDrafts }),
-  // Lo usa el worker para el barrido (no hay actor: es el sistema)
   requeueStaleAnalyses: (olderThan: Date) => analysis.requeueStale(olderThan),
   aiProviders: providers,
   aiProviderNames: providers.map((provider) => provider.name),
-  // Para el diagnóstico (npm run ai:check)
   getAnalysisCatalog: () => analysis.getCatalog(),
 };
