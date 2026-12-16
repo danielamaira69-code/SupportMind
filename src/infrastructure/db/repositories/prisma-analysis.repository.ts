@@ -1,4 +1,3 @@
-
 import type {
   AnalysisCatalog,
   AnalysisRepository,
@@ -7,11 +6,9 @@ import type {
 } from "@/domain/ports/analysis-repository";
 import { prisma } from "@/infrastructure/db/client";
 
-const SWEEP_BATCH = 50; // Tope por barrido: evita encolar cientos de golpe
+const SWEEP_BATCH = 50;
 
 export class PrismaAnalysisRepository implements AnalysisRepository {
-  // RECLAMAR: UPDATE condicional = candado atómico
-  // Solo un trabajador consigue pasar la solicitud a PROCESSING.
   async claim(requestId: string): Promise<AnalysisSource | null> {
     const claimed = await prisma.supportRequest.updateMany({
       where: {
@@ -24,14 +21,34 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
 
     if (claimed.count === 0) return null;
 
-    return prisma.supportRequest.findUnique({
+    const req = await prisma.supportRequest.findUnique({
       where: { id: requestId },
       select: {
         id: true,
         title: true,
         description: true,
+        attachments: {
+          where: { extractedText: { not: null } },
+          orderBy: { createdAt: "asc" },
+          select: { fileName: true, extractedText: true },
+        },
       },
     });
+
+    if (!req) return null;
+
+    const attachmentExcerpt = req.attachments
+      .filter((a) => Boolean(a.extractedText))
+      .map((a) => `[${a.fileName}]: ${a.extractedText}`)
+      .join("\n")
+      .slice(0, 4000);
+
+    return {
+      id: req.id,
+      title: req.title,
+      description: req.description,
+      attachmentExcerpt: attachmentExcerpt || null,
+    };
   }
 
   async getCatalog(): Promise<AnalysisCatalog> {
@@ -52,12 +69,7 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
     };
   }
 
-  // GUARDAR: análisis + DONE + categoría/departamento, todo atómico
-  async saveResult(
-    requestId: string,
-    result: NewAiAnalysis,
-  ): Promise<void> {
-    // La IA devuelve nombres; aquí se convierten a IDs.
+  async saveResult(requestId: string, result: NewAiAnalysis): Promise<void> {
     const [category, department] = await Promise.all([
       prisma.category.findFirst({
         where: {
@@ -110,7 +122,6 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
     });
   }
 
-  // BARRIDO: recupera solicitudes que llevan demasiado tiempo sin analizarse.
   async requeueStale(olderThan: Date): Promise<string[]> {
     const rows = await prisma.supportRequest.findMany({
       where: {

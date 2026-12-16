@@ -1,4 +1,3 @@
-//El INSERT real en la base
 import type { RequestDetail, RequestFilters, RequestSummary } from "@/domain/entities/request";
 import { offsetFor, type PageParams } from "@/domain/entities/pagination";
 import type { Priority, RequestStatus } from "@/domain/enums/request";
@@ -13,8 +12,6 @@ import type {
 import type { RequestScope } from "@/domain/rules/request-access";
 import { prisma } from "@/infrastructure/db/client";
 
-// ── FILTRO POR ROL: traduce el alcance del actor a una condición SQL ──
-// Siempre excluye las solicitudes con borrado lógico.
 function scopeWhere(scope: RequestScope) {
   switch (scope.kind) {
     case "all":
@@ -29,9 +26,6 @@ function scopeWhere(scope: RequestScope) {
   }
 }
 
-// ── FILTRO COMPLETO: rol + filtros de la pantalla ──
-// Todo va dentro de AND: el filtro del rol se cumple SIEMPRE, y los demás
-// solo lo estrechan. Un {} vacío significa "sin condición".
 function whereFor(scope: RequestScope, filters: RequestFilters) {
   const { status, priority, search } = filters;
   return {
@@ -74,7 +68,6 @@ function toSummary(row: {
 }
 
 export class PrismaRequestRepository implements RequestRepository {
-  // ── CREAR: solicitud + primera entrada de historial, en una sola operación ──
   async create(data: NewRequest) {
     return prisma.supportRequest.create({
       data: {
@@ -89,12 +82,10 @@ export class PrismaRequestRepository implements RequestRepository {
     });
   }
 
-    // ── COMENTAR: un INSERT en la tabla RequestComment ──
   async addComment(data: NewComment): Promise<void> {
     await prisma.requestComment.create({ data });
   }
 
-  // ── LISTAR: una página, más recientes primero, con el total ──
   async list(
     scope: RequestScope,
     filters: RequestFilters,
@@ -102,12 +93,9 @@ export class PrismaRequestRepository implements RequestRepository {
   ): Promise<RequestPage> {
     const where = whereFor(scope, filters);
 
-    // Las dos consultas son independientes: se lanzan a la vez.
     const [rows, total] = await Promise.all([
       prisma.supportRequest.findMany({
         where,
-        // El desempate por id hace estable la paginación: sin él, dos filas
-        // con el mismo createdAt podrían repetirse o saltarse entre páginas.
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: offsetFor(page),
         take: page.pageSize,
@@ -122,15 +110,12 @@ export class PrismaRequestRepository implements RequestRepository {
           category: { select: { name: true } },
         },
       }),
-      // El total usa EXACTAMENTE el mismo "where": si no, "página 1 de N"
-      // mostraría un número distinto de lo que realmente se lista.
       prisma.supportRequest.count({ where }),
     ]);
 
     return { items: rows.map(toSummary), total };
   }
 
-  // ── DETALLE: con comentarios (filtrados por visibilidad) e historial ──
   async findById(
     id: string,
     options: { includeInternalComments: boolean; includeAnalysis: boolean },
@@ -151,8 +136,16 @@ export class PrismaRequestRepository implements RequestRepository {
           orderBy: { createdAt: "asc" },
           include: { actor: { select: { name: true } } },
         },
-        // Solo el análisis más reciente, y solo si el actor puede verlo:
-        // con take: 0 la consulta no trae nada para un cliente.
+        attachments: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            fileName: true,
+            mimeType: true,
+            sizeBytes: true,
+            createdAt: true,
+          },
+        },
         aiAnalyses: {
           orderBy: { createdAt: "desc" },
           take: options.includeAnalysis ? 1 : 0,
@@ -208,11 +201,17 @@ export class PrismaRequestRepository implements RequestRepository {
         createdAt: h.createdAt,
         actorName: h.actor.name,
       })),
+      attachments: row.attachments.map((a) => ({
+        id: a.id,
+        fileName: a.fileName,
+        mimeType: a.mimeType,
+        sizeBytes: a.sizeBytes,
+        createdAt: a.createdAt,
+      })),
     };
     return detail;
   }
 
-  // ── ESTADO ACTUAL: lo mínimo para validar un cambio ──
   async getState(id: string): Promise<RequestState | null> {
     const row = await prisma.supportRequest.findFirst({
       where: { id, deletedAt: null },
@@ -242,7 +241,6 @@ export class PrismaRequestRepository implements RequestRepository {
     };
   }
 
-  // ── ACTUALIZAR: campos + historial en UNA sola operación atómica ──
   async update(id: string, change: RequestChange): Promise<void> {
     await prisma.supportRequest.update({
       where: { id },

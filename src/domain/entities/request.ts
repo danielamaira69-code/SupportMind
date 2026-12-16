@@ -6,7 +6,6 @@ import type {
   RequestStatus,
 } from "@/domain/enums/request";
 
-// Lo que se muestra en el LISTADO: datos mínimos y nombres ya resueltos.
 export interface RequestSummary {
   id: string;
   title: string;
@@ -35,22 +34,27 @@ export interface HistoryView {
   actorName: string;
 }
 
-// Lo que se muestra en el DETALLE: el resumen más todo el contexto.
+export interface AttachmentView {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: Date;
+}
+
 export interface RequestDetail extends RequestSummary {
   description: string;
   customerId: string;
   assignedAgentId: string | null;
   departmentName: string | null;
   resolvedAt: Date | null;
-  satisfactionScore: number | null; // 1 a 5, lo registra el cliente
-  ai: AiInfo | null; // null para clientes: el análisis es interno
+  satisfactionScore: number | null;
+  ai: AiInfo | null;
   comments: CommentView[];
   history: HistoryView[];
+  attachments: AttachmentView[];
 }
 
-// Filtros opcionales del listado. Todos son "AND": si hay estado y
-// prioridad, la solicitud debe cumplir ambos.
-// "search" es texto libre que se buscará en título y descripción.
 export interface RequestFilters {
   status?: RequestStatus;
   priority?: Priority;

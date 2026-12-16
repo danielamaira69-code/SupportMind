@@ -123,6 +123,37 @@ export default async function RequestDetailPage({
           ))}
         </ul>
       </section>
+
+      <section className="mt-8 rounded-[var(--radius-card)] border border-beige-200 bg-ivory-50 p-6">
+        <h2 className="text-lg font-semibold text-cocoa-900">Evidencias adjuntas</h2>
+        {request.attachments.length === 0 ? (
+          <p className="mt-2 text-sm text-cocoa-600">No hay archivos adjuntos en esta solicitud.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2 text-sm">
+            {request.attachments.map((att) => (
+              <li
+                key={att.id}
+                className="flex items-center justify-between gap-4 rounded-lg border border-beige-200 bg-white px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-cocoa-900">{att.fileName}</p>
+                  <p className="text-xs text-cocoa-600">
+                    {att.mimeType} · {(att.sizeBytes / 1024).toFixed(1)} KB
+                  </p>
+                </div>
+                <a
+                  href={`/api/attachments/${att.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 rounded-md border border-beige-300 bg-ivory-50 px-3 py-1.5 text-xs font-medium text-cocoa-900 hover:bg-beige-100"
+                >
+                  Abrir / descargar
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

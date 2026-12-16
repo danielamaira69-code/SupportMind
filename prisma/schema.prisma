@@ -7,7 +7,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// ── Enums ────────────────────────────────────────────────
+// ── Enums ──────────────────────────────────────────────────
 enum Role {
   ADMIN
   AGENT
@@ -71,7 +71,7 @@ enum HistoryAction {
   REPLY_PUBLISHED
 }
 
-// ── User ─────────────────────────────────────────────────
+// ── User ───────────────────────────────────────────────────
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -111,7 +111,7 @@ model Category {
   requests SupportRequest[]
 }
 
-// ── SupportRequest ───────────────────────────────────────
+// ── SupportRequest ─────────────────────────────────────────
 model SupportRequest {
   id          String        @id @default(uuid())
   title       String
@@ -139,9 +139,10 @@ model SupportRequest {
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
-  comments   RequestComment[]
-  history    RequestHistory[]
-  aiAnalyses AiAnalysis[]
+  comments    RequestComment[]
+  attachments RequestAttachment[]
+  history     RequestHistory[]
+  aiAnalyses  AiAnalysis[]
   replyDrafts ReplyDraft[]
 
   @@index([aiStatus, updatedAt]) // el barrido busca solicitudes sin analizar
@@ -152,7 +153,23 @@ model SupportRequest {
   @@index([createdAt])
 }
 
-// ── Análisis de IA: un registro por análisis realizado ───
+// ── Evidencias adjuntas (imágenes y PDFs) ──────────────────
+model RequestAttachment {
+  id            String   @id @default(uuid())
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  storageKey    String   @unique
+  extractedText String?
+  createdAt     DateTime @default(now())
+
+  requestId String
+  request   SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+}
+
+// ── Análisis de IA: un registro por análisis realizado ──────
 // Se conserva la respuesta cruda para poder auditar qué dijo el modelo.
 model AiAnalysis {
   id           String    @id @default(uuid())
@@ -177,7 +194,7 @@ model AiAnalysis {
   @@index([requestId, createdAt])
 }
 
-// ── Comentarios ──────────────────────────────────────────
+// ── Comentarios ────────────────────────────────────────────
 model RequestComment {
   id         String            @id @default(uuid())
   content    String
@@ -195,7 +212,7 @@ model RequestComment {
   @@index([requestId, createdAt])
 }
 
-// ── Historial: quién cambió qué, de qué valor a cuál ─────
+// ── Historial: quién cambió qué, de qué valor a cuál ─────────
 model RequestHistory {
   id        String        @id @default(uuid())
   action    HistoryAction
@@ -212,21 +229,20 @@ model RequestHistory {
   @@index([requestId, createdAt])
 }
 
-
 // Borradores generados por IA: se conservan para trazabilidad y nunca se
 // publican automáticamente. La publicación requiere aprobación humana.
 model ReplyDraft {
-  id           String           @id @default(uuid())
+  id            String           @id @default(uuid())
   suggestedText String
-  editedText   String?
-  status       ReplyDraftStatus @default(DRAFT)
-  provider     String
-  model        String
-  latencyMs    Int
-  fallbackUsed Boolean          @default(false)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  approvedAt   DateTime?
+  editedText    String?
+  status        ReplyDraftStatus @default(DRAFT)
+  provider      String
+  model         String
+  latencyMs     Int
+  fallbackUsed  Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  approvedAt    DateTime?
 
   requestId String
   request   SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)

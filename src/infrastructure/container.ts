@@ -1,7 +1,15 @@
-// Único composition root de la aplicación: conecta casos de uso con repositorios e infraestructura.
 import { makeAiOrchestrator } from "@/application/ai/ai-orchestrator";
 import { makeAiReplyGenerator } from "@/application/ai/generate-reply";
 import { makeAiContextSummarizer } from "@/application/ai/summarize-context";
+import {
+  makeCreateCategory,
+  makeCreateDepartment,
+  makeCreateManagedUser,
+  makeDeleteCategory,
+  makeDeleteDepartment,
+  makeGetAdminOverview,
+  makeUpdateManagedUser,
+} from "@/application/admin/manage-admin";
 import { makeAuthenticateUser } from "@/application/auth/authenticate-user";
 import { makeCheckLoginThrottle } from "@/application/auth/check-login-throttle";
 import { makeCheckResetToken } from "@/application/auth/check-reset-token";
@@ -10,6 +18,7 @@ import { makeRequestPasswordReset } from "@/application/auth/request-password-re
 import { makeResetPassword } from "@/application/auth/reset-password";
 import { makeThrottle } from "@/application/auth/throttle";
 import { makeGetDashboardOverview } from "@/application/dashboard/get-dashboard-overview";
+import { makeGetIntelligenceOverview } from "@/application/intelligence/get-intelligence-overview";
 import { makeAddComment } from "@/application/requests/add-comment";
 import { makeAnalyzeRequest } from "@/application/requests/analyze-request";
 import { makeChangeRequest } from "@/application/requests/change-request";
@@ -32,14 +41,19 @@ import { CryptoTokens } from "@/infrastructure/auth/crypto-tokens";
 import { getEnv } from "@/infrastructure/config/env";
 import { GeminiProvider } from "@/infrastructure/ai/gemini-provider";
 import { GroqProvider } from "@/infrastructure/ai/groq-provider";
+import { prisma } from "@/infrastructure/db/client";
+import { PrismaAdminRepository } from "@/infrastructure/db/repositories/prisma-admin.repository";
 import { PrismaAuthAttemptRepository } from "@/infrastructure/db/repositories/prisma-auth-attempt.repository";
 import { PrismaDashboardRepository } from "@/infrastructure/db/repositories/prisma-dashboard.repository";
+import { PrismaIntelligenceRepository } from "@/infrastructure/db/repositories/prisma-intelligence.repository";
 import { PrismaPasswordResetRepository } from "@/infrastructure/db/repositories/prisma-password-reset.repository";
 import { NodemailerMailer } from "@/infrastructure/mail/nodemailer-mailer";
 import { PrismaAnalysisRepository } from "@/infrastructure/db/repositories/prisma-analysis.repository";
 import { PrismaRequestRepository } from "@/infrastructure/db/repositories/prisma-request.repository";
 import { PrismaReplyDraftRepository } from "@/infrastructure/db/repositories/prisma-reply-draft.repository";
 import { PrismaUserRepository } from "@/infrastructure/db/repositories/prisma-user.repository";
+import { LocalAttachmentStorage } from "@/infrastructure/files/local-attachment-storage";
+import { extractPdfTextForAi } from "@/infrastructure/files/pdf-text-extractor";
 import { PgBossQueue } from "@/infrastructure/queue/pg-boss-queue";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
@@ -52,6 +66,9 @@ const requests = new PrismaRequestRepository();
 const replyDrafts = new PrismaReplyDraftRepository();
 const analysis = new PrismaAnalysisRepository();
 const dashboard = new PrismaDashboardRepository();
+const intelligence = new PrismaIntelligenceRepository();
+const admin = new PrismaAdminRepository();
+const attachments = new LocalAttachmentStorage();
 const hasher = new BcryptHasher();
 const queue = new PgBossQueue();
 const passwordResets = new PrismaPasswordResetRepository();
@@ -85,7 +102,6 @@ const summarizeAiContext = makeAiContextSummarizer({
 });
 
 export const container = {
-  // Acceso
   authenticateUser: makeAuthenticateUser({ users, hasher, throttle }),
   checkLoginThrottle: makeCheckLoginThrottle({ throttle }),
   requestPasswordReset: makeRequestPasswordReset({
@@ -99,10 +115,24 @@ export const container = {
   checkResetToken: makeCheckResetToken({ resets: passwordResets, tokens: secureTokens }),
   resetPassword: makeResetPassword({ resets: passwordResets, tokens: secureTokens, hasher }),
   registerClient: makeRegisterClient({ users, hasher }),
-  // Panel
   getDashboardOverview: makeGetDashboardOverview({ dashboard }),
-  // Solicitudes
-  createRequest: makeCreateRequest({ requests, queue }),
+  getIntelligenceOverview: makeGetIntelligenceOverview({
+    intelligence,
+    getConfiguredProviders: () => providers.map((provider) => provider.name),
+  }),
+  getAdminOverview: makeGetAdminOverview({ admin }),
+  createManagedUser: makeCreateManagedUser({ admin, hasher }),
+  updateManagedUser: makeUpdateManagedUser({ admin }),
+  createDepartment: makeCreateDepartment({ admin }),
+  deleteDepartment: makeDeleteDepartment({ admin }),
+  createCategory: makeCreateCategory({ admin }),
+  deleteCategory: makeDeleteCategory({ admin }),
+  createRequest: makeCreateRequest({
+    requests,
+    queue,
+    attachments,
+    extractPdfText: extractPdfTextForAi,
+  }),
   listRequests: makeListRequests({ requests }),
   getRequest: makeGetRequest({ requests }),
   changeRequest: makeChangeRequest({ requests, users }),
@@ -111,7 +141,18 @@ export const container = {
   editRequest: makeEditRequest({ requests }),
   deleteRequest: makeDeleteRequest({ requests }),
   rateSatisfaction: makeRateSatisfaction({ requests }),
-  // IA y trabajos en segundo plano
+  getAttachment: (attachmentId: string) =>
+    prisma.requestAttachment.findUnique({
+      where: { id: attachmentId },
+      select: {
+        id: true,
+        requestId: true,
+        fileName: true,
+        mimeType: true,
+        storageKey: true,
+      },
+    }),
+  readAttachmentBytes: (storageKey: string) => attachments.readStreamOrBuffer(storageKey),
   analyzeRequest: makeAnalyzeRequest({ analysis, generate: generateAnalysis }),
   retryAnalysis: makeRetryAnalysis({ requests, analysis, queue }),
   generateReply: makeGenerateReply({ requests, generate: generateAiReply, drafts: replyDrafts }),
